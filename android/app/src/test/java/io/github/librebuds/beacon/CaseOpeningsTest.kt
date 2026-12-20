@@ -106,4 +106,18 @@ class CaseOpeningsTest {
         assertTrue(CaseOpenings.worthSaving(before, emptyMap()))
         assertTrue(CaseOpenings.worthSaving(emptyMap(), before))
     }
+
+    // Seen on a FreeBuds Pro 5: the case shut for about five seconds with no closed-lid frame caught,
+    // so the reopening counted as the same opening and no popup came. The control link ending (the
+    // earbuds went into the case) ends the opening instead.
+    @Test
+    fun endingAllOpeningsMakesAQuickReopeningANewOne() {
+        val shown = CaseOpenings.step(null, open, 1_000)!!.copy(shown = true)
+        assertTrue(CaseOpenings.step(shown, open, 6_000)!!.shown)
+        val ended = CaseOpenings.endAll(mapOf("k" to shown))
+        assertFalse(ended.getValue("k").open)
+        val reopened = CaseOpenings.step(ended.getValue("k"), open, 6_000)!!
+        assertTrue(reopened.open)
+        assertFalse(reopened.shown)
+    }
 }
