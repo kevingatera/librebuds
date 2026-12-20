@@ -420,12 +420,49 @@ class BudsControllerTest {
     }
 
     @Test
-    fun openFailingTwiceWithAudioUpIsTakenOver() = runTest {
+    fun openFailingThroughEveryRetryWithAudioUpIsTakenOver() = runTest {
         var opens = 0
         val c = BudsController(LinkFactory { opens++; throw IOException("busy") }, registry, backgroundScope, isAudioConnected = { true })
         c.connect("AA", "x")
-        assertEquals(2, opens)
+        assertEquals(4, opens)
         assertEquals(LinkState.TAKEN_OVER, c.state.value.link)
+    }
+
+    // Right after a case opens the phone has the bare ACL link but no audio yet, and the earbuds refuse
+    // the control channel for a moment. That is not another device: stay DISCONNECTED so the service
+    // connects again once audio comes up, instead of waiting for the user to take over.
+    @Test
+    fun openFailingOnBareAclIsNotTakenOver() = runTest {
+        var opens = 0
+        val c = BudsController(
+            LinkFactory { opens++; throw IOException("read failed, socket might closed or timeout") },
+            registry,
+            backgroundScope,
+            isAudioConnected = { true },
+            hasAudioProfile = { false },
+        )
+        c.connect("AA", "x")
+        assertEquals(1, opens)
+        assertEquals(LinkState.DISCONNECTED, c.state.value.link)
+    }
+
+    @Test
+    fun openRetriesOnceAudioComesUpDuringTheBackoff() = runTest {
+        var opens = 0
+        var audio = false
+        val c = BudsController(
+            LinkFactory { if (++opens < 3) throw IOException("busy") else FakeEarbuds().link() },
+            registry,
+            backgroundScope,
+            hasAudioProfile = { audio },
+        )
+        c.connect("AA", "x")
+        assertEquals(LinkState.DISCONNECTED, c.state.value.link)
+        audio = true
+        c.connect("AA", "x")
+        advanceTimeBy(10_000)
+        assertEquals(3, opens)
+        assertEquals(LinkState.CONNECTED, c.state.value.link)
     }
 
     @Test

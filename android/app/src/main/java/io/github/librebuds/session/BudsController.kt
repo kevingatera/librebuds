@@ -98,6 +98,10 @@ class BudsController(
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
     private val isAudioConnected: (String) -> Boolean = { false },
+    // Whether an audio profile (A2DP or headset) is up, as opposed to only the bare ACL link. The
+    // earbuds refuse the control channel for a moment after the ACL comes up, so only a refusal while
+    // audio is up can mean another device holds it.
+    private val hasAudioProfile: (String) -> Boolean = isAudioConnected,
     private val settleMillis: Long = 1500,
     private val hostListMillis: Long = 3000,
     val frameLog: FrameLog? = null,
@@ -151,9 +155,9 @@ class BudsController(
         event("connect ${EventLog.maskMac(address)} (generation $myGeneration)")
         val link = openLink(address, myGeneration)
         if (link == null) {
-            // With audio still up after the retry, the earbuds are there but another device holds
-            // the control channel.
-            val next = if (isAudioConnected(address)) LinkState.TAKEN_OVER else LinkState.DISCONNECTED
+            // With audio still up after the retries, the earbuds are there but another device holds
+            // the control channel. A bare ACL link without audio is earbuds that are not ready yet.
+            val next = if (hasAudioProfile(address)) LinkState.TAKEN_OVER else LinkState.DISCONNECTED
             val current = generation.get() == myGeneration
             event("connect gave up: no link, ${if (current) "state $next" else "superseded"}")
             if (current) mutable.update { it.copy(link = next) }
@@ -209,17 +213,18 @@ class BudsController(
      * [OPEN_RETRY_MILLIS], unless a [disconnect] or newer [connect] came in meanwhile.
      */
     private suspend fun openLink(address: String, myGeneration: Int): Link? {
-        repeat(2) { attempt ->
+        for (attempt in 0..OPEN_RETRY_MILLIS.size) {
             try {
                 return linkFactory.open(address)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val audio = isAudioConnected(address)
-                event("open failed (attempt ${attempt + 1}, audio ${if (audio) "up" else "down"}): ${e.javaClass.simpleName}: ${e.message}")
-                if (attempt > 0 || !audio) return null
+                val audio = hasAudioProfile(address)
+                event("open failed (attempt ${attempt + 1}, audio ${if (audio) "up" else "not up"}): ${e.javaClass.simpleName}: ${e.message}")
+                // Without audio the earbuds are still setting up; the service connects again once audio comes up.
+                if (!audio || attempt == OPEN_RETRY_MILLIS.size) return null
             }
-            delay(OPEN_RETRY_MILLIS)
+            delay(OPEN_RETRY_MILLIS[attempt])
             if (generation.get() != myGeneration) return null
         }
         return null
@@ -962,8 +967,8 @@ class BudsController(
         const val HOST_POLL_ATTEMPTS = 3
         const val HOST_POLL_MILLIS = 2000L
 
-        /** Pause before the second link open when the first failed while audio was up. */
-        const val OPEN_RETRY_MILLIS = 1000L
+        /** Pauses before each further link open while opens fail with audio up; about 7 s in all. */
+        val OPEN_RETRY_MILLIS = longArrayOf(1000L, 2000L, 4000L)
 
         /** Pinch type of pinch and hold, which is written one side per frame. */
         const val PINCH_AND_HOLD = 3

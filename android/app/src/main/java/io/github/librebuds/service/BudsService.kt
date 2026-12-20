@@ -27,6 +27,7 @@ import androidx.core.content.IntentCompat
 import io.github.librebuds.LibreBudsApp
 import io.github.librebuds.MainActivity
 import io.github.librebuds.R
+import io.github.librebuds.bt.AudioConnections
 import io.github.librebuds.bt.AudioProfiles
 import io.github.librebuds.bt.BtWorker
 import io.github.librebuds.bt.CoalescedReader
@@ -204,6 +205,7 @@ class BudsService : Service() {
         val state = LibreBudsApp.from(this).controller.state.value
         // The state collector may not have run yet (first start): a restored take-over must count already.
         planner.onState(state)
+        planner.onAudioProfiles(buds.orEmpty().map { it.address }.filter(AudioConnections::contains))
         val connected = buds.orEmpty().filter { isAudioConnected(it.address) }.map { it.address } +
             // The controller is talking to its pair right now, whatever the trackers missed.
             listOfNotNull(state.address?.takeIf { state.link == LinkState.CONNECTED || state.link == LinkState.CONNECTING })
