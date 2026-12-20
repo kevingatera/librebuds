@@ -35,7 +35,6 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.TextureView
 import android.view.View
 import android.view.ViewOutlineProvider
@@ -121,7 +120,10 @@ class PopupWindow(
 
     @Suppress("DEPRECATION")
     private val mParams: WindowManager.LayoutParams = WindowManager.LayoutParams().apply {
-        height = WindowManager.LayoutParams.WRAP_CONTENT
+        // The whole screen, with the card at the bottom inside it. A window that wraps the card has to be
+        // resized and moved by the window manager on every frame the card changes height (connecting to
+        // the noise row, an error line, the size animation), and its bottom edge then flickers.
+        height = WindowManager.LayoutParams.MATCH_PARENT
         val displayMetrics = this@PopupWindow.context.resources.displayMetrics
         val screenWidthDp = displayMetrics.widthPixels / displayMetrics.density
         width = if (screenWidthDp >= 600) {
@@ -138,28 +140,24 @@ class PopupWindow(
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             WindowManager.LayoutParams.FLAG_DIM_BEHIND or
             // The clip plays on a TextureView, which draws nothing without hardware acceleration.
-            WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or
-            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+            WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
     }
 
     private val mWindowManager: WindowManager = this.context.getSystemService(WindowManager::class.java)
 
+    /** The card; it slides, the full-screen window around it stays put. */
+    private val cardView = ComposeView(this.context)
+
+    /** How far the card moves to leave the screen: its height plus the margin and bar below it. */
+    private fun cardTravel(): Float = (cardView.height + mView.paddingBottom).toFloat()
+
     init {
-        // A tap on the margin around the card closes it, like one on the dimmed area above.
+        // A tap anywhere around the card closes it.
         mView.setOnClickListener { close() }
 
-        // A tap on the dimmed area above the card arrives as ACTION_OUTSIDE (FLAG_WATCH_OUTSIDE_TOUCH).
-        mView.setOnTouchListener { _, event ->
-            if (event.action == MotionEvent.ACTION_OUTSIDE) {
-                close()
-                true
-            } else {
-                false
-            }
-        }
         owner.attachTo(mView)
-        val compose = ComposeView(this.context).apply { setContent { CardContent() } }
-        mView.addView(compose, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        cardView.setContent { CardContent() }
+        mView.addView(cardView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
     }
 
     /** Shows the popup; returns false when the window could not be added (for example, the overlay permission was revoked). */
@@ -184,7 +182,7 @@ class PopupWindow(
                 showArt(art)
 
                 // Off screen until the slide-in starts, so the first frame never shows the card in place.
-                mView.translationY = mView.resources.displayMetrics.heightPixels.toFloat()
+                cardView.translationY = mView.resources.displayMetrics.heightPixels.toFloat()
                 mView.alpha = 1f
                 mWindowManager.addView(mView, mParams)
                 owner.resume()
@@ -259,9 +257,9 @@ class PopupWindow(
             override fun onPreDraw(): Boolean {
                 mView.viewTreeObserver.removeOnPreDrawListener(this)
                 if (isClosing) return true
-                val from = mView.height.toFloat().takeIf { it > 0f } ?: mView.resources.displayMetrics.heightPixels.toFloat()
-                mView.translationY = from
-                ObjectAnimator.ofPropertyValuesHolder(mView, PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, from, 0f)).apply {
+                val from = cardTravel().takeIf { cardView.height > 0 } ?: mView.resources.displayMetrics.heightPixels.toFloat()
+                cardView.translationY = from
+                ObjectAnimator.ofPropertyValuesHolder(cardView, PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, from, 0f)).apply {
                     duration = SLIDE_IN_MILLIS
                     interpolator = DecelerateInterpolator()
                     start()
@@ -321,7 +319,7 @@ class PopupWindow(
 
     override fun dragStopped(velocityPxPerSecond: Float) {
         if (isClosing) return
-        if (swipeDismisses(dragOffset, mView.height.toFloat(), velocityPxPerSecond)) {
+        if (swipeDismisses(dragOffset, cardTravel(), velocityPxPerSecond)) {
             dismissFromDrag()
         } else {
             ValueAnimator.ofFloat(dragOffset, 0f).apply {
@@ -337,7 +335,7 @@ class PopupWindow(
     /** Continues the swipe down off the screen, from wherever the finger let go. */
     private fun dismissFromDrag() {
         beginClose()
-        ValueAnimator.ofFloat(dragOffset, mView.height.toFloat()).apply {
+        ValueAnimator.ofFloat(dragOffset, cardTravel()).apply {
             duration = SWIPE_OUT_MILLIS
             interpolator = AccelerateInterpolator()
             addUpdateListener { dragOffset = it.animatedValue as Float }
@@ -466,7 +464,7 @@ class PopupWindow(
         try {
             if (isClosing || mView.parent == null) return
             beginClose()
-            ObjectAnimator.ofFloat(mView, "translationY", mView.height.toFloat()).apply {
+            ObjectAnimator.ofFloat(cardView, "translationY", cardTravel()).apply {
                 duration = SLIDE_IN_MILLIS
                 interpolator = AccelerateInterpolator()
                 addListener(closeListener())
