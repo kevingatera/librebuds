@@ -25,6 +25,14 @@ fun islandShouldShow(
     enabled && canDrawOverlays && !popupShowing &&
         current == LinkState.CONNECTED && previous != null && previous != LinkState.CONNECTED
 
+/**
+ * How long a fresh connection waits before showing the island. With the case popup on, the popup for
+ * the same opening may still be on its way, and it already shows the connection.
+ */
+fun islandDelayMillis(popupEnabled: Boolean): Long = if (popupEnabled) ISLAND_WAIT_FOR_POPUP_MILLIS else 0L
+
+const val ISLAND_WAIT_FOR_POPUP_MILLIS = 1_500L
+
 /** The lower of the two earbud levels, or whichever one is known; 0 when neither is. */
 fun islandBatteryLevel(battery: BatteryState?): Int =
     listOfNotNull(battery?.left, battery?.right).minOrNull() ?: 0
