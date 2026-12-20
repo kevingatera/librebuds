@@ -179,23 +179,67 @@ class BudsControllerTest {
         assertEquals(LinkState.DISCONNECTED, c.state.value.link)
     }
 
+    // Earbuds going into the case close the channel while the phone still has them for a moment.
+    // That is not another device: once they are gone the state is DISCONNECTED, with no reconnect.
     @Test
-    fun dropWhileAudioConnectedIsTakenOver() = runTest {
+    fun dropWhileEarbudsGoIntoTheCaseIsNotTakenOver() = runTest {
+        val links = mutableListOf<FakeLink>()
+        var audio = true
+        val c = BudsController(
+            linkFactory = LinkFactory { FakeEarbuds().link().also { links += it } },
+            registry = registry,
+            scope = backgroundScope,
+            clock = { testScheduler.currentTime },
+            isAudioConnected = { audio },
+        )
+        val seen = mutableListOf<LinkState>()
+        backgroundScope.launch { c.state.collect { seen += it.link } }
+        c.connect("AA", "x")
+        links.single().endOfStream()
+        runCurrent()
+        advanceTimeBy(1_000)
+        audio = false
+        advanceTimeBy(60_000)
+        assertEquals(LinkState.DISCONNECTED, c.state.value.link)
+        assertEquals(1, links.size)
+        assertFalse(LinkState.TAKEN_OVER in seen)
+    }
+
+    @Test
+    fun dropWithAudioStillUpReconnectsOnce() = runTest {
         val links = mutableListOf<FakeLink>()
         val c = controller(FakeEarbuds(), audio = true, links = links)
         c.connect("AA", "x")
         links.single().endOfStream()
         runCurrent()
+        assertEquals(LinkState.DISCONNECTED, c.state.value.link)
+        advanceTimeBy(10_000)
+        assertEquals(2, links.size)
+        assertEquals(LinkState.CONNECTED, c.state.value.link)
+    }
+
+    // A second drop soon after the automatic reconnect means another device keeps taking the channel:
+    // TAKEN_OVER, and no further reconnect that would fight over it.
+    @Test
+    fun repeatedDropWithAudioUpIsTakenOver() = runTest {
+        val links = mutableListOf<FakeLink>()
+        val c = controller(FakeEarbuds(), audio = true, links = links)
+        c.connect("AA", "x")
+        links.single().endOfStream()
+        runCurrent()
+        advanceTimeBy(10_000)
+        assertEquals(2, links.size)
+        links.last().endOfStream()
+        runCurrent()
         advanceTimeBy(60_000)
         assertEquals(LinkState.TAKEN_OVER, c.state.value.link)
-        assertEquals(1, links.size)
+        assertEquals(2, links.size)
     }
 
     // Final review I1: after a process start AclTracker has seen no ACL broadcast. A companion
-    // presence event alone must be enough for a remote drop to count as TAKEN_OVER (and not as
-    // DISCONNECTED, which would let a later START reconnect by itself).
+    // presence event alone must be enough for a remote drop to count as audio up.
     @Test
-    fun dropWithAudioSeededOnlyByPresenceIsTakenOver() = runTest {
+    fun dropWithAudioSeededOnlyByPresenceCountsAsAudioUp() = runTest {
         trackPresence(Presence.APPEARED, "AA")
         try {
             val links = mutableListOf<FakeLink>()
@@ -208,7 +252,9 @@ class BudsControllerTest {
             c.connect("AA", "x")
             links.single().endOfStream()
             runCurrent()
-            assertEquals(LinkState.TAKEN_OVER, c.state.value.link)
+            advanceTimeBy(10_000)
+            // Audio counted as up: the drop led to a reconnect instead of a plain DISCONNECTED.
+            assertEquals(2, links.size)
         } finally {
             trackPresence(Presence.DISAPPEARED, "AA")
         }
@@ -285,6 +331,8 @@ class BudsControllerTest {
             links.last().endOfStream()
             runCurrent()
         }
+        // The last drop leaves its pending check (wait, then reconnect once); that is not a leaked collector.
+        c.disconnect()
         val activeChildren = backgroundScope.coroutineContext[Job]!!.children.count { it.isActive }
         assertEquals(0, activeChildren)
     }
