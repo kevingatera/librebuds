@@ -42,6 +42,7 @@ import io.github.librebuds.ui.components.StyledIconButton
 import io.github.librebuds.ui.components.StyledList
 import io.github.librebuds.ui.components.StyledListItem
 import io.github.librebuds.ui.components.StyledScaffold
+import io.github.librebuds.ui.components.productFinish
 import io.github.librebuds.ui.pairDescriptionText
 import io.github.librebuds.ui.screens.onboarding.openAppDetailsSettings
 
@@ -140,7 +141,7 @@ private fun ProductThumbnail(art: String, profileId: String? = null) {
         Image(
             painter = painterResource(ProductArt.thumbnail(art, profileId)),
             contentDescription = null,
-            modifier = Modifier.size(48.dp)
+            modifier = Modifier.size(48.dp).productFinish(profileId)
         )
     }
 }

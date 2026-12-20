@@ -118,7 +118,7 @@ object PopupPresenter {
     private var current: CasePopup? = null
 
     // A preview must never count as a real case opening or replace a live popup.
-    private var preview: PopupWindow? = null
+    private var preview: CasePopup? = null
 
     fun previewCard(context: Context, model: PopupModel): Boolean {
         if (current?.isOpen == true || ConnectionIslandSlot.isOpen() || preview?.isOpen == true) return false

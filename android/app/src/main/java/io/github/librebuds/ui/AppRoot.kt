@@ -62,6 +62,7 @@ fun AppRoot(
     var popupEnabled by remember { mutableStateOf(preferences.popupEnabled) }
     val context = LocalContext.current
     var demoMode by remember { mutableStateOf(preferences.demoMode) }
+    var pro5Finish by remember { mutableStateOf(preferences.pro5Finish) }
     var popupStyle by remember { mutableStateOf(preferences.popupStyle) }
     val detection = rememberDetection()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
@@ -171,6 +172,11 @@ fun AppRoot(
                                 BeaconScanner.stop(context)
                                 PopupPresenter.dismiss(context)
                             }
+                        },
+                        pro5Finish = pro5Finish,
+                        onFinishChange = {
+                            pro5Finish = it
+                            preferences.pro5Finish = it
                         },
                         popupStyle = popupStyle,
                         onPopupStyleChange = {

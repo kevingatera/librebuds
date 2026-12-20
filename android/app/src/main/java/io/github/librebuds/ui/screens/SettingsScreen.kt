@@ -15,6 +15,7 @@ import io.github.librebuds.R
 import io.github.librebuds.beacon.LastBeacon
 import io.github.librebuds.popup.PopupStyle
 import io.github.librebuds.ui.components.ListItemOrientation
+import io.github.librebuds.ui.components.Pro5Finish
 import io.github.librebuds.ui.components.StyledList
 import io.github.librebuds.ui.components.StyledListItem
 import io.github.librebuds.ui.components.StyledScaffold
@@ -35,6 +36,8 @@ fun SettingsScreen(
     onShowIslandChange: (Boolean) -> Unit,
     popupEnabled: Boolean,
     onPopupEnabledChange: (Boolean) -> Unit,
+    pro5Finish: Pro5Finish,
+    onFinishChange: (Pro5Finish) -> Unit,
     popupStyle: PopupStyle,
     onPopupStyleChange: (PopupStyle) -> Unit,
     overlay: OverlayAccess,
@@ -65,7 +68,7 @@ fun SettingsScreen(
                 .padding(screenContentPadding())
         ) {
             // StyledList collects rows during composition. Rebuild the list when the permission rows change.
-            key(overlay.granted, overlay.hint) {
+            key(overlay.granted, overlay.hint, pro5Finish) {
                 StyledList {
                     StyledToggle(
                         label = stringResource(R.string.material_you_style),
@@ -96,6 +99,7 @@ fun SettingsScreen(
                         enabled = popupEnabled,
                         onClick = { onPopupStyleChange(if (popupStyle == PopupStyle.ISLAND) PopupStyle.CARD else PopupStyle.ISLAND) }
                     )
+                    FinishPicker(pro5Finish, onFinishChange)
                     if (overlay.granted) {
                         StyledListItem(
                             name = stringResource(R.string.preview_card),

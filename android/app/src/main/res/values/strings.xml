@@ -93,6 +93,11 @@
     <string name="battery_unknown">--</string>
     <string name="popup_battery">%1$s %2$s</string>
     <string name="popup_connected">Connected</string>
+    <string name="pro5_finish">FreeBuds Pro 5 color</string>
+    <string name="finish_grey">Grey</string>
+    <string name="finish_white">White</string>
+    <string name="finish_blue">Blue</string>
+    <string name="finish_sand">Sand</string>
     <string name="preview_card">Preview animated card</string>
     <string name="preview_levels">Preview with sample battery levels</string>
     <string name="preview_unavailable">Couldn’t show the preview. Check display access or wait for the current popup to close.</string>

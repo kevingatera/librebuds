@@ -82,6 +82,7 @@ fun BatteryView(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(120.dp)
+                            .productFinish(profileId)
                             .padding(4.dp)
                     )
 

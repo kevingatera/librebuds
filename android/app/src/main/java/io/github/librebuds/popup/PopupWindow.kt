@@ -50,6 +50,8 @@ import android.widget.TextView
 import androidx.core.graphics.get
 import io.github.librebuds.LibreBudsApp
 import io.github.librebuds.R
+import io.github.librebuds.state.AppPreferences
+import io.github.librebuds.ui.components.Pro5Finish
 import io.github.librebuds.ui.model.Battery
 import io.github.librebuds.ui.model.BatteryComponent
 import io.github.librebuds.ui.model.BatteryStatus
@@ -227,8 +229,18 @@ class PopupWindow(
 
     private fun showArt(art: PopupArt) {
         val slot = mView.findViewById<FrameLayout>(R.id.popup_art)
-        val video = if (art.variant == ArtVariant.VIDEO) videoFor(art) else null
-        if (video != null) showVideo(slot, video, art.avdRes) else showAnimation(slot, art.avdRes)
+        val finish = Pro5Finish.forProfile(model?.profileId, AppPreferences(context).pro5Finish)
+        val video = when {
+            art.variant != ArtVariant.VIDEO -> null
+            finish != Pro5Finish.WHITE -> art.videoDark
+            else -> videoFor(art)
+        }
+        if (video == null) {
+            showAnimation(slot, art.avdRes)
+        } else {
+            slot.setRenderEffect(finish.effect(video = true))
+            showVideo(slot, video, art.avdRes, matchBackdrop = finish == Pro5Finish.WHITE)
+        }
     }
 
     /** The clip matching the current light or dark mode. */
@@ -249,6 +261,7 @@ class PopupWindow(
     private fun showAnimation(slot: FrameLayout, avdRes: Int) {
         releasePlayer()
         matchCardToVideo(null)
+        slot.setRenderEffect(null)
         slot.removeAllViews()
         val image = ImageView(context).apply {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -268,7 +281,7 @@ class PopupWindow(
      * frame the surface allows. The view stays invisible until the first frame is drawn, so the slot
      * never shows an empty or black square.
      */
-    private fun showVideo(slot: FrameLayout, videoRes: Int, fallbackAvdRes: Int) {
+    private fun showVideo(slot: FrameLayout, videoRes: Int, fallbackAvdRes: Int, matchBackdrop: Boolean) {
         releasePlayer()
         val nominal = context.getColor(R.color.popup_video_background)
         matchCardToVideo(nominal)
@@ -294,7 +307,7 @@ class PopupWindow(
             override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
                 if (sampled) return
                 sampled = true
-                matchCardToFrame(texture, nominal)
+                if (matchBackdrop) matchCardToFrame(texture, nominal)
                 texture.alpha = 1f
             }
 

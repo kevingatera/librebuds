@@ -7,10 +7,15 @@ import io.github.librebuds.beacon.LastBeacon
 import io.github.librebuds.beacon.PopupTimes
 import io.github.librebuds.beacon.ScanMarker
 import io.github.librebuds.popup.PopupStyle
+import io.github.librebuds.ui.components.Pro5Finish
 import io.github.librebuds.ui.theme.DesignSystem
 
 class AppPreferences(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    var pro5Finish: Pro5Finish
+        get() = Pro5Finish.fromPreference(prefs.getString("pro5_finish", null))
+        set(value) = prefs.edit { putString("pro5_finish", value.name) }
 
     var onboardingDone: Boolean
         get() = prefs.getBoolean("onboarding_done", false)

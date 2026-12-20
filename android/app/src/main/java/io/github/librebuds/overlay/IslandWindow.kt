@@ -49,17 +49,18 @@ import android.view.animation.AccelerateInterpolator
 import android.view.animation.AnticipateOvershootInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
-import androidx.annotation.DrawableRes
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.annotation.DrawableRes
 import androidx.dynamicanimation.animation.DynamicAnimation
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
 import io.github.librebuds.R
+import io.github.librebuds.state.AppPreferences
 import io.github.librebuds.ui.model.Battery
 import io.github.librebuds.ui.model.BatteryComponent
 import kotlin.math.abs
@@ -424,6 +425,8 @@ class IslandWindow(private val context: Context) {
         }
         islandView.findViewById<ImageView>(R.id.island_product_view).apply {
             setImageDrawable(context.createConfigurationContext(night).getDrawable(productArt))
+            val isPro5 = productArt == R.drawable.thumb_buds_freebuds_pro_5
+            setRenderEffect(if (isPro5) AppPreferences(context).pro5Finish.effect() else null)
             visibility = View.VISIBLE
         }
     }
