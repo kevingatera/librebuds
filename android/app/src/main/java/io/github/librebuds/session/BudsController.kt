@@ -940,9 +940,8 @@ class BudsController(
     }
 
     private fun event(msg: String) {
+        // EventLog mirrors the line to logcat; without one (tests) nothing is recorded.
         eventLog?.record(TAG, msg)
-        // Same line in logcat, so a release build can be followed with `adb logcat -s BudsController`.
-        try { android.util.Log.i(TAG, EventLog.maskMacs(msg)) } catch (_: RuntimeException) { }
     }
 
     private fun closeSession() {
