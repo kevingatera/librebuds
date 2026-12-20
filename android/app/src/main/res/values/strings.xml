@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">LibreBuds</string>
+    <string name="app_name">LibreBuds Local</string>
     <string name="noise_control">Noise control</string>
     <string name="off">Off</string>
     <string name="noise_cancellation">Noise cancellation</string>
@@ -37,7 +37,7 @@
     <string name="permission_restricted_hint">Android may block this for apps installed from a file. Open App info, tap the ⋮ menu, choose Allow restricted settings, then try again.</string>
     <string name="permission_app_info_hint">Android no longer shows this request. Open App info and allow it under Permissions. If it is blocked there, tap the ⋮ menu, choose Allow restricted settings, then try again.</string>
     <string name="open_app_info">Open app info</string>
-    <string name="overlay_missing_reason">Needed for the island and the popup window; without it the popup shows as a notification</string>
+    <string name="overlay_missing_reason">Allow this to see the case popup while your phone is unlocked. Notifications can stay off.</string>
     <string name="material_you_style">Material You style</string>
     <string name="show_off_mode">Show Off in noise control</string>
     <string name="app_version">Version %1$s</string>
@@ -93,7 +93,9 @@
     <string name="battery_unknown">--</string>
     <string name="popup_battery">%1$s %2$s</string>
     <string name="popup_connected">Connected</string>
-    <string name="show_test_popup">Show test popup</string>
+    <string name="preview_card">Preview animated card</string>
+    <string name="preview_levels">Preview with sample battery levels</string>
+    <string name="preview_unavailable">Couldn’t show the preview. Check display access or wait for the current popup to close.</string>
     <string name="last_beacon">Last beacon</string>
     <string name="last_beacon_empty">No beacon parsed yet</string>
     <string name="experimental">Experimental: not yet confirmed on this model</string>

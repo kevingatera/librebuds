@@ -32,11 +32,11 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "io.github.librebuds"
+        applicationId = "io.github.librebuds.local"
         minSdk = 33
         targetSdk = 37
         versionCode = 19
-        versionName = "0.1.0-test.19"
+        versionName = "0.1.0-test.19-local.1"
         buildConfigField("String", "BUILD_COMMIT", "\"$buildCommit\"")
     }
 

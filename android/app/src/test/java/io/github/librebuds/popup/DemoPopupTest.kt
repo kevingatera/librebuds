@@ -9,6 +9,26 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DemoPopupTest {
+    private val profiles = ProfileRegistry.fromJson(listOf(
+        """{"id":"freebuds-6","name":"FreeBuds 6","art":"round","match":{"modelId":["000155"]}}""",
+        """{"id":"freebuds-pro-5","name":"FreeBuds Pro 5","art":"stem","match":{"modelId":["00016D"]}}""",
+    ))
+
+    @Test
+    fun previewUsesPro5WhenNoPairIsSelected() {
+        val model = requireNotNull(demoPopupModel(profiles))
+        assertEquals("freebuds-pro-5", model.profileId)
+        assertEquals("FreeBuds Pro 5", model.title)
+        assertEquals(listOf(100, 80, 48), model.batteries.map { it.level })
+        assertFalse(model.connected)
+    }
+
+    @Test
+    fun selectedPairTakesPriorityOverDefaultArtwork() {
+        assertEquals("freebuds-6", demoPopupModel(profiles, "freebuds-6")?.profileId)
+        assertEquals("freebuds-pro-5", demoPopupModel(profiles, "missing")?.profileId)
+    }
+
     @Test
     fun demoBeaconParsesToTheDocumentedValues() {
         val beacon = demoBeacon()

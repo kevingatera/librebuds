@@ -1,6 +1,7 @@
 // LibreBuds - Copyright (C) 2026 LibreBuds contributors - SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.librebuds.ui
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -13,6 +14,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.librebuds.BuildConfig
 import io.github.librebuds.LibreBudsApp
@@ -20,7 +22,6 @@ import io.github.librebuds.R
 import io.github.librebuds.beacon.BeaconScanner
 import io.github.librebuds.companion.AssociationStore
 import io.github.librebuds.popup.PopupPresenter
-import io.github.librebuds.popup.artFor
 import io.github.librebuds.popup.demoPopupModel
 import io.github.librebuds.state.AppPreferences
 import io.github.librebuds.state.DEMO_ADDRESS
@@ -141,6 +142,9 @@ fun AppRoot(
                 Route.Multipoint -> MultipointScreen(viewModel = settingsViewModel, onNavigateBack = goBack, backLabel = backLabel())
                 Route.Settings -> {
                     val overlay = rememberOverlayAccess(preferences)
+                    LifecycleResumeEffect(Unit) {
+                        onPauseOrDispose { PopupPresenter.dismissPreview() }
+                    }
                     SettingsScreen(
                         designSystem = designSystem,
                         onDesignSystemChange = {
@@ -182,10 +186,10 @@ fun AppRoot(
                         },
                         // Read fresh every time Settings is entered, since BeaconReceiver writes it outside Compose.
                         lastBeacon = preferences.lastBeacon,
-                        onShowTestPopup = {
-                            val app = LibreBudsApp.from(context)
-                            demoPopupModel(app.registry)?.let { model ->
-                                PopupPresenter.show(app, model, artFor(model.profileId, model.art))
+                        onPreviewCard = {
+                            val model = demoPopupModel(registry, selected?.profileId)
+                            if (model == null || !PopupPresenter.previewCard(context, model)) {
+                                Toast.makeText(context, R.string.preview_unavailable, Toast.LENGTH_SHORT).show()
                             }
                         },
                         companionPair = selected?.takeIf { it.address != DEMO_ADDRESS }?.label,

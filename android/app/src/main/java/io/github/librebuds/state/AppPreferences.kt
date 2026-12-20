@@ -44,10 +44,9 @@ class AppPreferences(context: Context) {
         get() = prefs.getBoolean("popup_enabled", true)
         set(value) = prefs.edit { putBoolean("popup_enabled", value) }
 
-    /** How the case-open popup looks; the island at the top unless the user picked the card. */
+    /** Keep an explicit style choice across upgrades. */
     var popupStyle: PopupStyle
-        get() = runCatching { PopupStyle.valueOf(prefs.getString("popup_style", PopupStyle.ISLAND.name)!!) }
-            .getOrDefault(PopupStyle.ISLAND)
+        get() = PopupStyle.entries.firstOrNull { it.name == prefs.getString("popup_style", null) } ?: PopupStyle.CARD
         set(value) = prefs.edit { putString("popup_style", value.name) }
 
     /** Wall-clock time the popup was last shown for a cooldown [key] (see `cooldownKey`). */

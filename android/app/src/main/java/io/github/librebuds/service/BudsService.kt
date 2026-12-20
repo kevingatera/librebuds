@@ -289,6 +289,7 @@ class BudsService : Service() {
     /** Shows the connection island; runs on the main thread, where the state collector runs. */
     private fun showIsland(state: BudsState) {
         if (islandHost.islandOpen) return
+        PopupPresenter.dismissPreview()
         val window = IslandWindow(this)
         island = window
         // Removed at once (no close animation) when a case-open popup arrives, so they never overlap.

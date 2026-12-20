@@ -143,12 +143,16 @@ class PopupWindow(
     }
 
     /** Shows the popup; returns false when the window could not be added (for example, the overlay permission was revoked). */
-    fun open(model: PopupModel, art: PopupArt): Boolean {
+    fun open(model: PopupModel, art: PopupArt, preview: Boolean = false): Boolean {
         try {
             if (mView.windowToken == null && mView.parent == null && !isClosing) {
                 this.model = model
                 mView.findViewById<TextView>(R.id.name).text = model.title
-                showStatus(model.connected)
+                if (preview) {
+                    mView.findViewById<TextView>(R.id.status).setText(R.string.preview_levels)
+                } else {
+                    showStatus(model.connected)
+                }
                 showBatteries(model.batteries)
                 showArt(art)
 
@@ -158,7 +162,7 @@ class PopupWindow(
                 mWindowManager.addView(mView, mParams)
                 slideInOnFirstDraw()
 
-                collectState()
+                if (!preview) collectState()
 
                 autoCloseRunnable = Runnable { close() }
                 autoCloseHandler.postDelayed(autoCloseRunnable!!, POPUP_AUTO_CLOSE_MILLIS)

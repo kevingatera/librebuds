@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import io.github.librebuds.BuildConfig
@@ -41,7 +42,7 @@ fun SettingsScreen(
     demoMode: Boolean,
     onDemoModeChange: (Boolean) -> Unit,
     lastBeacon: LastBeacon?,
-    onShowTestPopup: () -> Unit,
+    onPreviewCard: () -> Unit,
     companionPair: String?,
     companionLinked: Boolean,
     onLinkCompanion: () -> Unit,
@@ -63,97 +64,100 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(screenContentPadding())
         ) {
-            StyledList {
-                StyledToggle(
-                    label = stringResource(R.string.material_you_style),
-                    checked = designSystem == DesignSystem.Material,
-                    onCheckedChange = { onDesignSystemChange(if (it) DesignSystem.Material else DesignSystem.Apple) }
-                )
-                StyledToggle(
-                    label = stringResource(R.string.show_off_mode),
-                    checked = showOffMode,
-                    onCheckedChange = onShowOffModeChange
-                )
-                StyledToggle(
-                    label = stringResource(R.string.show_island),
-                    checked = showIsland,
-                    onCheckedChange = onShowIslandChange
-                )
-                StyledToggle(
-                    label = stringResource(R.string.popup_enabled),
-                    checked = popupEnabled,
-                    onCheckedChange = onPopupEnabledChange
-                )
-                // Two styles only, so a tap switches to the other one; the row shows the current choice.
-                StyledListItem(
-                    name = stringResource(R.string.popup_style),
-                    description = stringResource(
-                        if (popupStyle == PopupStyle.ISLAND) R.string.popup_style_island else R.string.popup_style_card
-                    ),
-                    enabled = popupEnabled,
-                    onClick = { onPopupStyleChange(if (popupStyle == PopupStyle.ISLAND) PopupStyle.CARD else PopupStyle.ISLAND) }
-                )
-                // Optional: the service runs without it, but a companion association lets Android start it
-                // from the background in cases a plain Bluetooth broadcast does not.
-                companionPair?.let { pair ->
-                    StyledListItem(
-                        name = stringResource(R.string.background_link),
-                        description = if (companionLinked) {
-                            stringResource(R.string.background_linked)
-                        } else {
-                            stringResource(R.string.background_link_description, pair)
-                        },
-                        orientation = ListItemOrientation.Vertical,
-                        onClick = if (companionLinked) null else onLinkCompanion
-                    )
-                }
-                // Onboarding may have been skipped or blocked; the grant stays reachable here.
-                if (!overlay.granted) {
-                    StyledListItem(
-                        name = stringResource(R.string.permission_overlay),
-                        description = stringResource(R.string.overlay_missing_reason),
-                        orientation = ListItemOrientation.Vertical,
-                        onClick = overlay.request
-                    )
-                    PermissionHintRow(overlay.hint, onOpenAppInfo)
-                }
-                if (BuildConfig.DEBUG) {
+            // StyledList collects rows during composition. Rebuild the list when the permission rows change.
+            key(overlay.granted, overlay.hint) {
+                StyledList {
                     StyledToggle(
-                        label = stringResource(R.string.demo_mode),
-                        checked = demoMode,
-                        onCheckedChange = onDemoModeChange
+                        label = stringResource(R.string.material_you_style),
+                        checked = designSystem == DesignSystem.Material,
+                        onCheckedChange = { onDesignSystemChange(if (it) DesignSystem.Material else DesignSystem.Apple) }
+                    )
+                    StyledToggle(
+                        label = stringResource(R.string.show_off_mode),
+                        checked = showOffMode,
+                        onCheckedChange = onShowOffModeChange
+                    )
+                    StyledToggle(
+                        label = stringResource(R.string.show_island),
+                        checked = showIsland,
+                        onCheckedChange = onShowIslandChange
+                    )
+                    StyledToggle(
+                        label = stringResource(R.string.popup_enabled),
+                        checked = popupEnabled,
+                        onCheckedChange = onPopupEnabledChange
+                    )
+                    // Two styles only, so a tap switches to the other one; the row shows the current choice.
+                    StyledListItem(
+                        name = stringResource(R.string.popup_style),
+                        description = stringResource(
+                            if (popupStyle == PopupStyle.ISLAND) R.string.popup_style_island else R.string.popup_style_card
+                        ),
+                        enabled = popupEnabled,
+                        onClick = { onPopupStyleChange(if (popupStyle == PopupStyle.ISLAND) PopupStyle.CARD else PopupStyle.ISLAND) }
+                    )
+                    if (overlay.granted) {
+                        StyledListItem(
+                            name = stringResource(R.string.preview_card),
+                            onClick = onPreviewCard
+                        )
+                    } else {
+                        StyledListItem(
+                            name = stringResource(R.string.permission_overlay),
+                            description = stringResource(R.string.overlay_missing_reason),
+                            orientation = ListItemOrientation.Vertical,
+                            onClick = overlay.request
+                        )
+                        PermissionHintRow(overlay.hint, onOpenAppInfo)
+                    }
+                    // Optional: the service runs without it, but a companion association lets Android start it
+                    // from the background in cases a plain Bluetooth broadcast does not.
+                    companionPair?.let { pair ->
+                        StyledListItem(
+                            name = stringResource(R.string.background_link),
+                            description = if (companionLinked) {
+                                stringResource(R.string.background_linked)
+                            } else {
+                                stringResource(R.string.background_link_description, pair)
+                            },
+                            orientation = ListItemOrientation.Vertical,
+                            onClick = if (companionLinked) null else onLinkCompanion
+                        )
+                    }
+                    if (BuildConfig.DEBUG) {
+                        StyledToggle(
+                            label = stringResource(R.string.demo_mode),
+                            checked = demoMode,
+                            onCheckedChange = onDemoModeChange
+                        )
+                        StyledListItem(
+                            name = stringResource(R.string.last_beacon),
+                            // Vertical: the description is 3 lines (fields, time, hex) and needs the row's full
+                            // width, not the narrow column Horizontal reserves to the right of the name.
+                            orientation = ListItemOrientation.Vertical,
+                            description = lastBeacon?.let {
+                                val model = it.modelId ?: "?"
+                                val sub = it.subModelId?.toString() ?: "?"
+                                val reference = it.referenceRssi?.toString() ?: "?"
+                                val time = DateFormat.getDateTimeInstance().format(Date(it.atMillis))
+                                "model $model (sub $sub), RSSI ${it.rssi} dBm (ref $reference)\n$time\n${it.serviceDataHex}"
+                            } ?: stringResource(R.string.last_beacon_empty)
+                        )
+                    }
+                    // Share hands the redacted export to another app; save keeps it as a file the person picks.
+                    StyledListItem(
+                        name = stringResource(R.string.share_diagnostics),
+                        onClick = onExportDiagnostics
                     )
                     StyledListItem(
-                        name = stringResource(R.string.show_test_popup),
-                        onClick = onShowTestPopup
+                        name = stringResource(R.string.save_diagnostics_to_file),
+                        onClick = onSaveDiagnostics
                     )
                     StyledListItem(
-                        name = stringResource(R.string.last_beacon),
-                        // Vertical: the description is 3 lines (fields, time, hex) and needs the row's full
-                        // width, not the narrow column Horizontal reserves to the right of the name.
-                        orientation = ListItemOrientation.Vertical,
-                        description = lastBeacon?.let {
-                            val model = it.modelId ?: "?"
-                            val sub = it.subModelId?.toString() ?: "?"
-                            val reference = it.referenceRssi?.toString() ?: "?"
-                            val time = DateFormat.getDateTimeInstance().format(Date(it.atMillis))
-                            "model $model (sub $sub), RSSI ${it.rssi} dBm (ref $reference)\n$time\n${it.serviceDataHex}"
-                        } ?: stringResource(R.string.last_beacon_empty)
+                        name = stringResource(R.string.app_version, BuildConfig.VERSION_NAME),
+                        description = stringResource(R.string.license_gpl)
                     )
                 }
-                // Share hands the redacted export to another app; save keeps it as a file the person picks.
-                StyledListItem(
-                    name = stringResource(R.string.share_diagnostics),
-                    onClick = onExportDiagnostics
-                )
-                StyledListItem(
-                    name = stringResource(R.string.save_diagnostics_to_file),
-                    onClick = onSaveDiagnostics
-                )
-                StyledListItem(
-                    name = stringResource(R.string.app_version, BuildConfig.VERSION_NAME),
-                    description = stringResource(R.string.license_gpl)
-                )
             }
         }
     }

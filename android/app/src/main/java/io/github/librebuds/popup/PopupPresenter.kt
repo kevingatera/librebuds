@@ -117,11 +117,30 @@ object PopupPresenter {
     @SuppressLint("StaticFieldLeak")
     private var current: CasePopup? = null
 
+    // A preview must never count as a real case opening or replace a live popup.
+    private var preview: PopupWindow? = null
+
+    fun previewCard(context: Context, model: PopupModel): Boolean {
+        if (current?.isOpen == true || ConnectionIslandSlot.isOpen() || preview?.isOpen == true) return false
+        if (!Settings.canDrawOverlays(context)) return false
+        lateinit var card: PopupWindow
+        card = PopupWindow(context) { if (preview === card) preview = null }
+        if (!card.open(model, artFor(model.profileId, model.art), preview = true)) return false
+        preview = card
+        return true
+    }
+
+    fun dismissPreview() {
+        preview?.close()
+        preview = null
+    }
+
     // Profile and time of the last overlay popup actually shown, for [isShowing].
     private var lastShown: Pair<String, Long>? = null
 
     /** Shows the popup in the style chosen in Settings; [art] is only used by the card. */
     fun show(context: Context, model: PopupModel, art: PopupArt) {
+        dismissPreview()
         val preferences = AppPreferences(context)
         val action = popupAction(
             enabled = preferences.popupEnabled,
@@ -153,6 +172,7 @@ object PopupPresenter {
 
     /** Closes the popup and its notification fallback, for example when the user turned the popup off. */
     fun dismiss(context: Context) {
+        dismissPreview()
         current?.close()
         current = null
         context.getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
