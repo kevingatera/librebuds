@@ -13,7 +13,10 @@ import androidx.compose.ui.platform.LocalContext
 import io.github.librebuds.R
 import io.github.librebuds.state.AppPreferences
 
-/** A local choice for the Pro 5 artwork. Model IDs alone do not establish the finish. */
+/**
+ * The Pro 5 finish the artwork is tinted to: the user's choice in Settings, else the one the earbuds'
+ * case-open beacon names ([fromBeacon]). The model ID alone does not establish it.
+ */
 enum class Pro5Finish(@param:StringRes val label: Int, private val rgb: Int) {
     GREY(R.string.finish_grey, 0x48494F),
     WHITE(R.string.finish_white, 0xFFFFFF),
@@ -34,7 +37,25 @@ enum class Pro5Finish(@param:StringRes val label: Int, private val rgb: Int) {
         fun forProfile(profileId: String?, finish: Pro5Finish): Pro5Finish =
             if (profileId == PROFILE) finish else WHITE
 
-        fun fromPreference(name: String?): Pro5Finish = entries.firstOrNull { it.name == name } ?: GREY
+        /** Beacon model ID of the Pro 5 whose sub-model byte gives the finish. */
+        const val BEACON_MODEL_ID = "00016D"
+
+        /**
+         * The finish a beacon from the user's own Pro 5 names in its sub-model byte, or null when it
+         * names none LibreBuds maps (only grey 0x0E and white 0x01 for now) or is not that model.
+         */
+        fun fromBeacon(modelId: String?, subModelId: Int?): Pro5Finish? {
+            if (!modelId.equals(BEACON_MODEL_ID, ignoreCase = true)) return null
+            return when (subModelId) {
+                0x0E -> GREY
+                0x01 -> WHITE
+                else -> null
+            }
+        }
+
+        /** The user's own choice ([chosen]) wins, then the finish seen in a beacon ([detected]), then grey. */
+        fun fromPreference(chosen: String?, detected: String? = null): Pro5Finish =
+            entries.firstOrNull { it.name == chosen } ?: entries.firstOrNull { it.name == detected } ?: GREY
     }
 }
 
@@ -42,7 +63,7 @@ enum class Pro5Finish(@param:StringRes val label: Int, private val rgb: Int) {
 fun Modifier.productFinish(profileId: String?, preview: Pro5Finish? = null): Modifier {
     if (profileId != Pro5Finish.PROFILE) return this
     val context = LocalContext.current
-    val finish = preview ?: remember(context) { AppPreferences(context).pro5Finish }
+    val finish = preview ?: remember(context) { AppPreferences(context).pro5ArtFinish }
     val effect = remember(finish) { finish.effect()?.asComposeRenderEffect() } ?: return this
     return graphicsLayer { renderEffect = effect }
 }

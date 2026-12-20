@@ -24,6 +24,7 @@ import io.github.librebuds.protocol.beacon.FdeeBeacon
 import io.github.librebuds.protocol.profile.Profile
 import io.github.librebuds.protocol.profile.ProfileRegistry
 import io.github.librebuds.state.AppPreferences
+import io.github.librebuds.ui.components.Pro5Finish
 
 /**
  * Receives the beacon scan results from [BeaconScanner] and raises the popup when [PopupRules] says so.
@@ -98,6 +99,11 @@ class BeaconReceiver : BroadcastReceiver() {
             val profile = verdict.profile ?: continue
             shows += popupModel(profile, verdict.batteries) to artFor(profile.id, profile.art)
             preferences.markPopupShown(cooldownKey(verdict.sighting.beacon), verdict.sighting.atMillis)
+            // A shown popup is the user's own pair nearby, unlike "Last beacon", which may be a stranger's.
+            val beacon = verdict.sighting.beacon
+            if (profile.id == Pro5Finish.PROFILE) {
+                Pro5Finish.fromBeacon(beacon.modelId, beacon.subModelId)?.let { preferences.pro5BeaconFinish = it }
+            }
         }
         return shows
     }
