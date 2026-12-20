@@ -193,7 +193,8 @@ fun AppRoot(
                         // Read fresh every time Settings is entered, since BeaconReceiver writes it outside Compose.
                         lastBeacon = preferences.lastBeacon,
                         onPreviewCard = {
-                            val model = demoPopupModel(registry, selected?.profileId)
+                            // Tapping the preview opens the same pair the Settings rows refer to.
+                            val model = demoPopupModel(registry, selected?.profileId)?.copy(address = selected?.address)
                             if (model == null || !PopupPresenter.previewCard(context, model)) {
                                 Toast.makeText(context, R.string.preview_unavailable, Toast.LENGTH_SHORT).show()
                             }
