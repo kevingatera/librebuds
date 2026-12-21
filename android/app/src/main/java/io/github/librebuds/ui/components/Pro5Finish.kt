@@ -53,16 +53,33 @@ private const val FINISH_SHADER = """
     uniform shader image;
     uniform float3 finish;
     uniform float video;
+    const float3 LUMA = float3(0.2126, 0.7152, 0.0722);
+    // How much the pixel at pos looks like the dark clip's backdrop (luminance about 0.105).
+    float backdrop(float2 pos) {
+        half4 p = image.eval(pos);
+        if (p.a < 0.001) return 1.0;
+        return 1.0 - smoothstep(0.02, 0.045, abs(dot(p.rgb / p.a, LUMA) - 0.105));
+    }
     half4 main(float2 pos) {
         half4 pixel = image.eval(pos);
         if (pixel.a < 0.001) return pixel;
         float3 c = pixel.rgb / pixel.a;
-        float y = dot(c, float3(0.2126, 0.7152, 0.0722));
+        float y = dot(c, LUMA);
         float led = smoothstep(0.03, 0.14, c.g - max(c.r, c.b));
         float coverage = 1.0;
         if (video > 0.5) {
             // Keep the black vents while removing the grey background and softening its edge.
             float vent = 1.0 - smoothstep(0.04, 0.09, y);
+            if (vent > 0.0) {
+                // Compression noise just outside the outline dips as dark as a vent and showed as
+                // dark specks around the case. A real vent sits inside the case, not next to backdrop.
+                const float r = 5.0;
+                float around = backdrop(pos + float2(r, 0)) + backdrop(pos - float2(r, 0)) +
+                    backdrop(pos + float2(0, r)) + backdrop(pos - float2(0, r)) +
+                    backdrop(pos + float2(r, r)) + backdrop(pos - float2(r, r)) +
+                    backdrop(pos + float2(r, -r)) + backdrop(pos - float2(r, -r));
+                vent *= 1.0 - smoothstep(0.1, 0.35, around / 8.0);
+            }
             coverage = max(max(vent, led), smoothstep(0.18, 0.50, y));
         }
         float3 body = finish * pow(y / 0.90, 2.4);
