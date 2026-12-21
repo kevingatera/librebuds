@@ -257,6 +257,7 @@ class BudsService : Service() {
         val manager = getSystemService(NotificationManager::class.java)
         collector = scope.launch {
             var previous: LinkState? = null
+            var shown: Pair<NotificationContent, String?>? = null
             controller.state.collect { state ->
                 planner.onState(state)
                 val islandWanted = islandShouldShow(
@@ -270,8 +271,14 @@ class BudsService : Service() {
                     showIsland(state)
                 }
                 island?.update(state.battery.toUiBatteries())
-                // Without POST_NOTIFICATIONS the update is dropped; the service keeps running.
-                manager.notify(NOTIFICATION_ID, notification(state))
+                // The state changes far more often than what the notification shows (each post briefly wakes
+                // the phone), so post only when its text or the pair it opens changes. Without
+                // POST_NOTIFICATIONS the update is dropped; the service keeps running.
+                val content = notificationContent(state) to state.linkedAddress()
+                if (content != shown) {
+                    shown = content
+                    manager.notify(NOTIFICATION_ID, notification(state))
+                }
                 // A link that just ended may leave another connected pair to switch to.
                 if (state.link == LinkState.DISCONNECTED && previous != null && previous != LinkState.DISCONNECTED) evaluate("link ended")
                 previous = state.link
@@ -321,15 +328,17 @@ class BudsService : Service() {
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
     }
 
+    private fun notificationContent(state: BudsState) = notificationContent(
+        state,
+        appName = getString(R.string.app_name),
+        connected = getString(R.string.buds_connected),
+        connecting = getString(R.string.connecting),
+        takenOver = getString(R.string.controlled_by_other),
+        waiting = getString(R.string.notification_waiting),
+    )
+
     private fun notification(state: BudsState): Notification {
-        val content = notificationContent(
-            state,
-            appName = getString(R.string.app_name),
-            connected = getString(R.string.buds_connected),
-            connecting = getString(R.string.connecting),
-            takenOver = getString(R.string.controlled_by_other),
-            waiting = getString(R.string.notification_waiting),
-        )
+        val content = notificationContent(state)
         val open = PendingIntent.getActivity(
             this, 0,
             MainActivity.openIntent(this, state.linkedAddress()),
