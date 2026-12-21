@@ -56,6 +56,14 @@ object CaseOpenings {
         null -> previous
     }
 
+    /**
+     * Every opening ended, as if a closed beacon had come for each. Used when the earbuds' control
+     * link ends because they went into the case: the closed-lid beacons are easy to miss, and a case
+     * shut for a few seconds would otherwise make the next opening count as the same one.
+     */
+    fun endAll(openings: Map<String, Opening>): Map<String, Opening> =
+        openings.mapValues { (_, o) -> o.copy(open = false, shown = false, batteries = BudBatteries()) }
+
     fun encode(openings: Map<String, Opening>): String = JsonObject(
         openings.mapValues { (_, o) ->
             JsonObject(
@@ -118,6 +126,12 @@ class CaseOpeningStore(context: Context) {
 
     fun save(openings: Map<String, Opening>) {
         prefs.edit { putString(KEY, CaseOpenings.encode(openings)) }
+    }
+
+    /** Ends every opening (see [CaseOpenings.endAll]); call on the beacon worker, like the judging. */
+    fun endAll() {
+        val openings = load()
+        if (openings.isNotEmpty()) save(CaseOpenings.endAll(openings))
     }
 
     private companion object {

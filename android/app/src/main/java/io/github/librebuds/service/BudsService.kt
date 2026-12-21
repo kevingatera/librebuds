@@ -27,6 +27,7 @@ import androidx.core.content.IntentCompat
 import io.github.librebuds.LibreBudsApp
 import io.github.librebuds.MainActivity
 import io.github.librebuds.R
+import io.github.librebuds.beacon.CaseOpeningStore
 import io.github.librebuds.bt.AudioConnections
 import io.github.librebuds.bt.AudioProfiles
 import io.github.librebuds.bt.BtWorker
@@ -286,6 +287,15 @@ class BudsService : Service() {
                 island?.update(state.battery.toUiBatteries())
                 // Without POST_NOTIFICATIONS the update is dropped; the service keeps running.
                 manager.notify(NOTIFICATION_ID, notification(state))
+                // The earbuds end the control link when they go into the case. That closes the case opening
+                // even when no closed-lid beacon was caught, so reopening the case soon after shows the popup.
+                if (previous == LinkState.CONNECTED && state.link != LinkState.CONNECTED) {
+                    val context = this@BudsService
+                    BtWorker.execute {
+                        CaseOpeningStore(context).endAll()
+                        AppPreferences(context).clearPopupTimes()
+                    }
+                }
                 // A link that just ended may leave another connected pair to switch to.
                 if (state.link == LinkState.DISCONNECTED && previous != null && previous != LinkState.DISCONNECTED) evaluate("link ended")
                 previous = state.link

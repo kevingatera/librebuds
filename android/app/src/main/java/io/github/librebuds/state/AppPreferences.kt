@@ -57,6 +57,9 @@ class AppPreferences(context: Context) {
     /** Wall-clock time the popup was last shown for a cooldown [key] (see `cooldownKey`). */
     fun lastPopupAt(key: String): Long? = PopupTimes.decode(prefs.getString("popup_times", null))[key]
 
+    /** Forgets every popup cooldown, so the next real case opening may show at once. */
+    fun clearPopupTimes() = prefs.edit { remove("popup_times") }
+
     /** Records a shown popup; the stored map keeps only the last hour, so it stays small. */
     fun markPopupShown(key: String, at: Long) = prefs.edit {
         putString("popup_times", PopupTimes.encode(PopupTimes.record(PopupTimes.decode(prefs.getString("popup_times", null)), key, at)))
