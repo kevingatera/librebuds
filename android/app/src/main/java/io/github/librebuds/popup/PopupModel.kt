@@ -11,8 +11,18 @@ import io.github.librebuds.ui.model.BatteryComponent
 import io.github.librebuds.ui.model.BatteryStatus
 import io.github.librebuds.ui.model.toUiBatteries
 
-/** [profileId] ties the popup to one model, so live state from other connected earbuds is never mixed in. */
-data class PopupModel(val title: String, val art: String, val batteries: List<Battery>, val connected: Boolean, val profileId: String)
+/**
+ * [profileId] ties the popup to one model, so live state from other connected earbuds is never mixed in.
+ * [address] is the pair to open from the card, once known (a case-open beacon does not carry it).
+ */
+data class PopupModel(
+    val title: String,
+    val art: String,
+    val batteries: List<Battery>,
+    val connected: Boolean,
+    val profileId: String,
+    val address: String? = null,
+)
 
 fun popupModel(beacon: Beacon, profile: Profile): PopupModel =
     popupModel(profile, BudBatteries(left = beacon.left, right = beacon.right, case = beacon.case))
@@ -38,5 +48,5 @@ fun popupModel(profile: Profile, levels: BudBatteries): PopupModel {
 fun PopupModel.withState(state: BudsState): PopupModel {
     if (!state.isConnected || state.profileId != profileId) return copy(connected = false)
     val live = state.battery.toUiBatteries()
-    return copy(batteries = live.ifEmpty { batteries }, connected = true)
+    return copy(batteries = live.ifEmpty { batteries }, connected = true, address = state.address ?: address)
 }

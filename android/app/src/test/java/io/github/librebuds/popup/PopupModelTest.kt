@@ -52,6 +52,15 @@ class PopupModelTest {
     }
 
     @Test
+    fun liveStateGivesTheAddressToOpen() {
+        val beacon = FdeeBeacon.parse("01 01 01 03 00 01 55".hexToBytes())!!
+        val model = popupModel(beacon, profile)
+        assertEquals(null, model.address)
+        val state = BudsState(link = LinkState.CONNECTED, address = "AA:BB:CC:DD:EE:FF", profileId = "freebuds-6")
+        assertEquals("AA:BB:CC:DD:EE:FF", model.withState(state).address)
+    }
+
+    @Test
     fun liveStateOfOtherEarbudsIgnored() {
         // A stranger's case opened nearby while the user's own (other model) earbuds are connected.
         val beacon = FdeeBeacon.parse("01 01 01 03 00 01 55 0C E4".hexToBytes())!!

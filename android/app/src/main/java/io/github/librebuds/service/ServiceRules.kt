@@ -37,10 +37,23 @@ fun shouldLaunchConnect(state: BudsState, address: String): Boolean {
 class AutoConnectPlanner {
     private val attempted = mutableSetOf<String>()
     private val heldElsewhere = mutableSetOf<String>()
+    private var audioUp = emptySet<String>()
 
     /** The link of [address] to the phone came up (again): a connect may be tried once more. */
     fun onLinkUp(address: String) {
         attempted -= address.uppercase()
+    }
+
+    /**
+     * The FreeBuds the audio profile proxies now report as connected. A pair whose audio came up since
+     * the last report may be tried again, like [onLinkUp]: after a process start no profile broadcast
+     * comes, only this read, and a connect that failed on the bare ACL link would otherwise wait for
+     * the next case opening.
+     */
+    fun onAudioProfiles(up: Collection<String>) {
+        val now = up.mapTo(mutableSetOf()) { it.uppercase() }
+        (now - audioUp).forEach(::onLinkUp)
+        audioUp = now
     }
 
     /** [address] left the phone: forget everything about it. */

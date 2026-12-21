@@ -7,6 +7,7 @@ import android.content.Context
 import android.os.StrictMode
 import android.provider.Settings
 import io.github.librebuds.beacon.BeaconScanner
+import io.github.librebuds.bt.AudioConnections
 import io.github.librebuds.bt.AudioProfiles
 import io.github.librebuds.bt.LinkFactory
 import io.github.librebuds.bt.RfcommLinkFactory
@@ -76,6 +77,7 @@ class LibreBudsApp : Application() {
             registry = registry,
             scope = appScope,
             isAudioConnected = ::isAudioConnected,
+            hasAudioProfile = AudioConnections::contains,
             frameLog = frameLog,
             eventLog = eventLog,
             // Whether audio to the earbuds is up is not known yet: the profile proxies answer later.

@@ -15,8 +15,12 @@ class EventLog(private val capacity: Int = 300, private val clock: () -> Long = 
 
     @Synchronized
     fun record(tag: String, msg: String) {
+        val masked = maskMacs(msg)
         if (entries.size == capacity) entries.removeFirst()
-        entries.addLast(Entry(clock(), tag, maskMacs(msg)))
+        entries.addLast(Entry(clock(), tag, masked))
+        // The same line in logcat, so a release build can be followed with `adb logcat -s <tag>`
+        // without opening the app to export diagnostics. Unit tests have no android.util.Log.
+        try { android.util.Log.i(tag, masked) } catch (_: RuntimeException) { }
     }
 
     @Synchronized
