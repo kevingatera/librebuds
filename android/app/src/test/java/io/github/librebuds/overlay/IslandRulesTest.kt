@@ -109,4 +109,10 @@ class IslandRulesTest {
         assertEquals(listOf(IslandBatteryPart(BatteryComponent.CASE, 30, charging = true)), islandBatteryParts(batteries))
         assertEquals(emptyList<IslandBatteryPart>(), islandBatteryParts(emptyList()))
     }
+
+    @Test
+    fun islandWaitsForAPossiblePopupOnlyWhenThePopupIsOn() {
+        assertEquals(ISLAND_WAIT_FOR_POPUP_MILLIS, islandDelayMillis(popupEnabled = true))
+        assertEquals(0L, islandDelayMillis(popupEnabled = false))
+    }
 }

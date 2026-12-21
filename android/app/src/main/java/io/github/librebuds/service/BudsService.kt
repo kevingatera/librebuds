@@ -43,6 +43,7 @@ import io.github.librebuds.overlay.ConnectionIslandSlot
 import io.github.librebuds.overlay.IslandHost
 import io.github.librebuds.overlay.IslandWindow
 import io.github.librebuds.overlay.islandBatteryLevel
+import io.github.librebuds.overlay.islandDelayMillis
 import io.github.librebuds.overlay.islandShouldShow
 import io.github.librebuds.popup.PopupPresenter
 import io.github.librebuds.state.AppPreferences
@@ -56,6 +57,7 @@ import io.github.librebuds.ui.model.toUiBatteries
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -80,6 +82,7 @@ class BudsService : Service() {
     // Stopping with the latest startId never discards a START that is still being delivered.
     private var lastStartId = 0
     private var island: IslandWindow? = null
+    private var islandJob: Job? = null
     private var receiverRegistered = false
 
     // What evaluate() was asked for since the last decision; main thread only.
@@ -269,7 +272,16 @@ class BudsService : Service() {
                     popupShowing = PopupPresenter.isShowing(state.profileId),
                 )
                 if (islandWanted) {
-                    showIsland(state)
+                    // Opening the case connects the earbuds and raises the case popup within about half a
+                    // second, in either order. Showing the island at once meant it slid in and was pulled
+                    // again for the popup; wait briefly and only show it if no popup came.
+                    val wait = islandDelayMillis(AppPreferences(this@BudsService).popupEnabled)
+                    islandJob?.cancel()
+                    islandJob = launch {
+                        delay(wait)
+                        val now = controller.state.value
+                        if (now.link == LinkState.CONNECTED && !PopupPresenter.isShowing(now.profileId)) showIsland(now)
+                    }
                 }
                 island?.update(state.battery.toUiBatteries())
                 // Without POST_NOTIFICATIONS the update is dropped; the service keeps running.
