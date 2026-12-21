@@ -8,9 +8,16 @@ enum class ArtVariant { VECTOR, VIDEO }
 
 /**
  * What the popup shows in its art slot. [avdRes] is always set so a clip that fails to play can
- * fall back to the drawing; the video resources are null for [ArtVariant.VECTOR].
+ * fall back to the drawing; the video resources are null for [ArtVariant.VECTOR]. [focus] is the
+ * band of the clip's last frame the card frames.
  */
-data class PopupArt(val variant: ArtVariant, val avdRes: Int, val videoLight: Int?, val videoDark: Int?)
+data class PopupArt(
+    val variant: ArtVariant,
+    val avdRes: Int,
+    val videoLight: Int?,
+    val videoDark: Int?,
+    val focus: ClipFocus = ClipFocus.WHOLE,
+)
 
 private val animations = mapOf(
     "stem" to R.drawable.avd_stem_open,
@@ -22,11 +29,16 @@ private val animations = mapOf(
  * Picks the artwork for a profile: its clip from [videos] (profile id to light/dark clip) when it has
  * one, otherwise the vector drawing of its `art` [shape]. Unknown shapes get the generic drawing.
  */
-fun artFor(profileId: String, shape: String, videos: Map<String, Pair<Int, Int>> = PopupVideos.clips): PopupArt {
+fun artFor(
+    profileId: String,
+    shape: String,
+    videos: Map<String, Pair<Int, Int>> = PopupVideos.clips,
+    focus: Map<String, ClipFocus> = PopupVideos.focus,
+): PopupArt {
     val avd = animations[shape] ?: animations.getValue("generic")
     val clip = videos[profileId]
     return if (clip != null) {
-        PopupArt(ArtVariant.VIDEO, avd, clip.first, clip.second)
+        PopupArt(ArtVariant.VIDEO, avd, clip.first, clip.second, focus[profileId] ?: ClipFocus.WHOLE)
     } else {
         PopupArt(ArtVariant.VECTOR, avd, null, null)
     }

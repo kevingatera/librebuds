@@ -27,6 +27,8 @@ import androidx.core.content.IntentCompat
 import io.github.librebuds.LibreBudsApp
 import io.github.librebuds.MainActivity
 import io.github.librebuds.R
+import io.github.librebuds.beacon.CaseOpeningStore
+import io.github.librebuds.bt.AudioConnections
 import io.github.librebuds.bt.AudioProfiles
 import io.github.librebuds.bt.BtWorker
 import io.github.librebuds.bt.CoalescedReader
@@ -42,6 +44,7 @@ import io.github.librebuds.overlay.ConnectionIslandSlot
 import io.github.librebuds.overlay.IslandHost
 import io.github.librebuds.overlay.IslandWindow
 import io.github.librebuds.overlay.islandBatteryLevel
+import io.github.librebuds.overlay.islandDelayMillis
 import io.github.librebuds.overlay.islandShouldShow
 import io.github.librebuds.popup.PopupPresenter
 import io.github.librebuds.state.AppPreferences
@@ -55,6 +58,7 @@ import io.github.librebuds.ui.model.toUiBatteries
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -79,6 +83,7 @@ class BudsService : Service() {
     // Stopping with the latest startId never discards a START that is still being delivered.
     private var lastStartId = 0
     private var island: IslandWindow? = null
+    private var islandJob: Job? = null
     private var receiverRegistered = false
 
     // What evaluate() was asked for since the last decision; main thread only.
@@ -204,6 +209,7 @@ class BudsService : Service() {
         val state = LibreBudsApp.from(this).controller.state.value
         // The state collector may not have run yet (first start): a restored take-over must count already.
         planner.onState(state)
+        planner.onAudioProfiles(buds.orEmpty().map { it.address }.filter(AudioConnections::contains))
         val connected = buds.orEmpty().filter { isAudioConnected(it.address) }.map { it.address } +
             // The controller is talking to its pair right now, whatever the trackers missed.
             listOfNotNull(state.address?.takeIf { state.link == LinkState.CONNECTED || state.link == LinkState.CONNECTING })
@@ -268,7 +274,16 @@ class BudsService : Service() {
                     popupShowing = PopupPresenter.isShowing(state.profileId),
                 )
                 if (islandWanted) {
-                    showIsland(state)
+                    // Opening the case connects the earbuds and raises the case popup within about half a
+                    // second, in either order. Showing the island at once meant it slid in and was pulled
+                    // again for the popup; wait briefly and only show it if no popup came.
+                    val wait = islandDelayMillis(AppPreferences(this@BudsService).popupEnabled)
+                    islandJob?.cancel()
+                    islandJob = launch {
+                        delay(wait)
+                        val now = controller.state.value
+                        if (now.link == LinkState.CONNECTED && !PopupPresenter.isShowing(now.profileId)) showIsland(now)
+                    }
                 }
                 island?.update(state.battery.toUiBatteries())
                 // The state changes far more often than what the notification shows (each post briefly wakes
@@ -278,6 +293,15 @@ class BudsService : Service() {
                 if (content != shown) {
                     shown = content
                     manager.notify(NOTIFICATION_ID, notification(state))
+                }
+                // The earbuds end the control link when they go into the case. That closes the case opening
+                // even when no closed-lid beacon was caught, so reopening the case soon after shows the popup.
+                if (previous == LinkState.CONNECTED && state.link != LinkState.CONNECTED) {
+                    val context = this@BudsService
+                    BtWorker.execute {
+                        CaseOpeningStore(context).endAll()
+                        AppPreferences(context).clearPopupTimes()
+                    }
                 }
                 // A link that just ended may leave another connected pair to switch to.
                 if (state.link == LinkState.DISCONNECTED && previous != null && previous != LinkState.DISCONNECTED) evaluate("link ended")

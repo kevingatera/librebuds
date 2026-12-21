@@ -124,4 +124,34 @@ class ServiceRulesTest {
         planner.onLinkUp(a)
         assertEquals(a, planner.target(listOf(a), emptyMap(), BudsState(link = LinkState.DISCONNECTED, address = a)))
     }
+
+    // After a process start no profile broadcast arrives, only the proxies' first read. A connect that
+    // failed on the bare ACL before it must get another try once that read shows audio up.
+    @Test
+    fun audioComingUpInAProfileReadAllowsAnotherTry() {
+        val planner = AutoConnectPlanner()
+        planner.onLaunched(a)
+        assertNull(planner.target(listOf(a), emptyMap(), BudsState()))
+        planner.onAudioProfiles(emptyList())
+        assertNull(planner.target(listOf(a), emptyMap(), BudsState()))
+        planner.onAudioProfiles(listOf(a.lowercase()))
+        assertEquals(a, planner.target(listOf(a), emptyMap(), BudsState()))
+    }
+
+    @Test
+    fun audioStayingUpDoesNotRetryAgain() {
+        val planner = AutoConnectPlanner()
+        planner.onAudioProfiles(listOf(a))
+        planner.onLaunched(a)
+        planner.onAudioProfiles(listOf(a))
+        assertNull(planner.target(listOf(a), emptyMap(), BudsState()))
+    }
+
+    @Test
+    fun audioUpNeverReclaimsAPairHeldElsewhere() {
+        val planner = AutoConnectPlanner()
+        planner.onState(BudsState(link = LinkState.TAKEN_OVER, address = a))
+        planner.onAudioProfiles(listOf(a))
+        assertNull(planner.target(listOf(a), emptyMap(), BudsState(link = LinkState.TAKEN_OVER, address = b)))
+    }
 }

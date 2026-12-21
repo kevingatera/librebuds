@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- True when the FreeBuds Pro 5 artwork already shows the earbuds' real finish (a local
+         resource overlay sets it): the app then leaves the art untinted and hides the colour choice. -->
+    <bool name="pro5_art_shows_finish">false</bool>
+</resources>

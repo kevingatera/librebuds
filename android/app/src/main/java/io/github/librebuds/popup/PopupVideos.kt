@@ -20,4 +20,19 @@ object PopupVideos {
         "freebuds-pro-4" to (R.raw.popup_freebuds_pro_4_light to R.raw.popup_freebuds_pro_4_dark),
         "freebuds-pro-5" to (R.raw.popup_freebuds_pro_5_light to R.raw.popup_freebuds_pro_5_dark),
     )
+
+    /**
+     * Where the earbuds are in each clip's last frame (light and dark together), measured from the
+     * clips: the card frames this band ([clipPlacement]). Remeasure when a clip changes.
+     */
+    val focus: Map<String, ClipFocus> = mapOf(
+        "freebuds-3" to ClipFocus(0.13f, 0.63f),
+        "freebuds-4" to ClipFocus(0.22f, 0.86f),
+        "freebuds-5" to ClipFocus(0.08f, 0.59f),
+        "freebuds-6" to ClipFocus(0.08f, 0.59f),
+        "freebuds-pro-2" to ClipFocus(0.10f, 0.53f),
+        "freebuds-pro-3" to ClipFocus(0.09f, 0.57f),
+        "freebuds-pro-4" to ClipFocus(0.09f, 0.57f),
+        "freebuds-pro-5" to ClipFocus(0.08f, 0.57f),
+    )
 }

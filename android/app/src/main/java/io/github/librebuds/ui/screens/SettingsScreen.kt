@@ -9,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.stringResource
 import io.github.librebuds.BuildConfig
 import io.github.librebuds.R
@@ -99,7 +100,8 @@ fun SettingsScreen(
                         enabled = popupEnabled,
                         onClick = { onPopupStyleChange(if (popupStyle == PopupStyle.ISLAND) PopupStyle.CARD else PopupStyle.ISLAND) }
                     )
-                    FinishPicker(pro5Finish, onFinishChange)
+                    // Artwork that already shows the real finish is not tinted, so there is nothing to choose.
+                    if (!booleanResource(R.bool.pro5_art_shows_finish)) FinishPicker(pro5Finish, onFinishChange)
                     if (overlay.granted) {
                         StyledListItem(
                             name = stringResource(R.string.preview_card),

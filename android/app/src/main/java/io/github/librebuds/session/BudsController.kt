@@ -98,6 +98,10 @@ class BudsController(
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
     private val isAudioConnected: (String) -> Boolean = { false },
+    // Whether an audio profile (A2DP or headset) is up, as opposed to only the bare ACL link. The
+    // earbuds refuse the control channel for a moment after the ACL comes up, so only a refusal while
+    // audio is up can mean another device holds it.
+    private val hasAudioProfile: (String) -> Boolean = isAudioConnected,
     private val settleMillis: Long = 1500,
     private val hostListMillis: Long = 3000,
     val frameLog: FrameLog? = null,
@@ -127,6 +131,12 @@ class BudsController(
     private val hostCollector = HostCollector()
     private val completedHostLists = MutableStateFlow(0)
 
+    // When the last automatic reconnect after a remote drop ran (see onClosed); main thread only.
+    private var lastDropRetryAt: Long? = null
+
+    // The pending check after a remote drop; a newer connect or a disconnect cancels it.
+    private var dropCheckJob: Job? = null
+
     // Refresh started by a 2B/36 change push; a newer push restarts it.
     private var hostPushJob: Job? = null
 
@@ -151,9 +161,9 @@ class BudsController(
         event("connect ${EventLog.maskMac(address)} (generation $myGeneration)")
         val link = openLink(address, myGeneration)
         if (link == null) {
-            // With audio still up after the retry, the earbuds are there but another device holds
-            // the control channel.
-            val next = if (isAudioConnected(address)) LinkState.TAKEN_OVER else LinkState.DISCONNECTED
+            // With audio still up after the retries, the earbuds are there but another device holds
+            // the control channel. A bare ACL link without audio is earbuds that are not ready yet.
+            val next = if (hasAudioProfile(address)) LinkState.TAKEN_OVER else LinkState.DISCONNECTED
             val current = generation.get() == myGeneration
             event("connect gave up: no link, ${if (current) "state $next" else "superseded"}")
             if (current) mutable.update { it.copy(link = next) }
@@ -209,17 +219,18 @@ class BudsController(
      * [OPEN_RETRY_MILLIS], unless a [disconnect] or newer [connect] came in meanwhile.
      */
     private suspend fun openLink(address: String, myGeneration: Int): Link? {
-        repeat(2) { attempt ->
+        for (attempt in 0..OPEN_RETRY_MILLIS.size) {
             try {
                 return linkFactory.open(address)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val audio = isAudioConnected(address)
-                event("open failed (attempt ${attempt + 1}, audio ${if (audio) "up" else "down"}): ${e.javaClass.simpleName}: ${e.message}")
-                if (attempt > 0 || !audio) return null
+                val audio = hasAudioProfile(address)
+                event("open failed (attempt ${attempt + 1}, audio ${if (audio) "up" else "not up"}): ${e.javaClass.simpleName}: ${e.message}")
+                // Without audio the earbuds are still setting up; the service connects again once audio comes up.
+                if (!audio || attempt == OPEN_RETRY_MILLIS.size) return null
             }
-            delay(OPEN_RETRY_MILLIS)
+            delay(OPEN_RETRY_MILLIS[attempt])
             if (generation.get() != myGeneration) return null
         }
         return null
@@ -929,18 +940,49 @@ class BudsController(
             mutable.update { it.copy(link = LinkState.DISCONNECTED, lastError = LinkError.NO_REPLY) }
             return
         }
-        val next = if (isAudioConnected(address)) LinkState.TAKEN_OVER else LinkState.DISCONNECTED
-        event("session closed (${reason?.let { "${it.javaClass.simpleName}: ${it.message}" } ?: "clean"}), state $next")
-        mutable.update { it.copy(link = next) }
+        val why = reason?.let { "${it.javaClass.simpleName}: ${it.message}" } ?: "clean"
+        if (!isAudioConnected(address)) {
+            event("session closed ($why), state DISCONNECTED")
+            mutable.update { it.copy(link = LinkState.DISCONNECTED) }
+            return
+        }
+        // Earbuds going into the case close the channel a moment before the phone loses them, so a
+        // drop with audio still up is not proof of another device. Wait, then try once; a recent
+        // automatic retry means the channel keeps being taken, and retrying again would fight over it.
+        val now = clock()
+        val retriedAt = lastDropRetryAt
+        if (retriedAt != null && now - retriedAt in 0 until DROP_RETRY_INTERVAL_MILLIS) {
+            event("session closed ($why) again soon after a retry, state TAKEN_OVER")
+            mutable.update { it.copy(link = LinkState.TAKEN_OVER) }
+            return
+        }
+        event("session closed ($why) with audio up, checking again in ${DROP_GRACE_MILLIS} ms")
+        mutable.update { it.copy(link = LinkState.DISCONNECTED) }
+        val myGeneration = generation.get()
+        dropCheckJob?.cancel()
+        dropCheckJob = scope.launch {
+            delay(DROP_GRACE_MILLIS)
+            // From here on this job is the reconnect itself; closeSession() must not cancel it.
+            dropCheckJob = null
+            if (generation.get() != myGeneration || session != null) return@launch
+            if (!isAudioConnected(address)) {
+                event("earbuds left after the drop, staying DISCONNECTED")
+                return@launch
+            }
+            lastDropRetryAt = clock()
+            event("audio still up after the drop, reconnecting once")
+            connect(address, mutable.value.name)
+        }
     }
 
     private fun event(msg: String) {
+        // EventLog mirrors the line to logcat; without one (tests) nothing is recorded.
         eventLog?.record(TAG, msg)
-        // Same line in logcat, so a release build can be followed with `adb logcat -s BudsController`.
-        try { android.util.Log.i(TAG, EventLog.maskMacs(msg)) } catch (_: RuntimeException) { }
     }
 
     private fun closeSession() {
+        dropCheckJob?.cancel()
+        dropCheckJob = null
         val old = session
         session = null
         collectorJob?.cancel()
@@ -962,8 +1004,14 @@ class BudsController(
         const val HOST_POLL_ATTEMPTS = 3
         const val HOST_POLL_MILLIS = 2000L
 
-        /** Pause before the second link open when the first failed while audio was up. */
-        const val OPEN_RETRY_MILLIS = 1000L
+        /** Pauses before each further link open while opens fail with audio up; about 7 s in all. */
+        val OPEN_RETRY_MILLIS = longArrayOf(1000L, 2000L, 4000L)
+
+        /** Wait after a remote drop with audio up before deciding whether the earbuds left or were taken. */
+        const val DROP_GRACE_MILLIS = 5_000L
+
+        /** At most one automatic reconnect after remote drops in this interval; a second drop is a take-over. */
+        const val DROP_RETRY_INTERVAL_MILLIS = 120_000L
 
         /** Pinch type of pinch and hold, which is written one side per frame. */
         const val PINCH_AND_HOLD = 3
