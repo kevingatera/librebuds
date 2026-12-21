@@ -345,7 +345,7 @@ class PopupWindow(
     }
 
     private fun showArt(art: PopupArt) {
-        val finish = Pro5Finish.forProfile(model?.profileId, AppPreferences(context).pro5Finish)
+        val finish = Pro5Finish.forProfile(model?.profileId, AppPreferences(context).pro5ArtFinish)
         val video = when {
             art.variant != ArtVariant.VIDEO -> null
             finish != Pro5Finish.WHITE -> art.videoDark

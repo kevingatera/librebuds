@@ -27,6 +27,15 @@ val keystoreProperties: Properties? = keystorePropertiesFile.takeIf { it.isFile 
     Properties().apply { source.inputStream().use { load(it) } }
 }
 
+// Optional local resource overlay, for artwork that may not be redistributed: an existing res directory
+// named by the Gradle property or environment variable LIBREBUDS_LOCAL_RES is added to the debug and
+// release source sets, which take precedence over main, so its files replace same-named app resources.
+// Without it, or when it is empty or missing, the build is unchanged.
+val localResDir: File? = providers.gradleProperty("LIBREBUDS_LOCAL_RES")
+    .orElse(providers.environmentVariable("LIBREBUDS_LOCAL_RES"))
+    .orNull?.takeIf { it.isNotBlank() }
+    ?.let { rootProject.file(it) }?.takeIf { it.isDirectory }
+
 android {
     namespace = "io.github.librebuds"
     compileSdk = 37
@@ -59,6 +68,11 @@ android {
             isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("release")
         }
+    }
+
+    localResDir?.let { dir ->
+        sourceSets.getByName("debug").res.srcDir(dir)
+        sourceSets.getByName("release").res.srcDir(dir)
     }
 
     compileOptions {

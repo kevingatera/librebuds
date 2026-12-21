@@ -3,6 +3,7 @@ package io.github.librebuds.state
 
 import android.content.Context
 import androidx.core.content.edit
+import io.github.librebuds.R
 import io.github.librebuds.beacon.LastBeacon
 import io.github.librebuds.beacon.PopupTimes
 import io.github.librebuds.beacon.ScanMarker
@@ -12,10 +13,24 @@ import io.github.librebuds.ui.theme.DesignSystem
 
 class AppPreferences(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val artShowsFinish = context.resources.getBoolean(R.bool.pro5_art_shows_finish)
 
+    /** The Pro 5 finish: the user's choice, else the one the earbuds' beacon named, else grey. */
     var pro5Finish: Pro5Finish
-        get() = Pro5Finish.fromPreference(prefs.getString("pro5_finish", null))
+        get() = Pro5Finish.fromPreference(prefs.getString("pro5_finish", null), prefs.getString("pro5_beacon_finish", null))
         set(value) = prefs.edit { putString("pro5_finish", value.name) }
+
+    /** The finish a case-open beacon of the user's own Pro 5 named; used until the user picks one. */
+    var pro5BeaconFinish: Pro5Finish?
+        get() = Pro5Finish.entries.firstOrNull { it.name == prefs.getString("pro5_beacon_finish", null) }
+        set(value) = prefs.edit { if (value == null) remove("pro5_beacon_finish") else putString("pro5_beacon_finish", value.name) }
+
+    /**
+     * The finish to paint over the Pro 5 artwork: none (WHITE leaves the art as drawn) when the artwork
+     * already shows the real finish (R.bool.pro5_art_shows_finish), else [pro5Finish].
+     */
+    val pro5ArtFinish: Pro5Finish
+        get() = if (artShowsFinish) Pro5Finish.WHITE else pro5Finish
 
     var onboardingDone: Boolean
         get() = prefs.getBoolean("onboarding_done", false)

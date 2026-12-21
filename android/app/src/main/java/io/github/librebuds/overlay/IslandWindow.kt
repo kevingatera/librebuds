@@ -426,7 +426,7 @@ class IslandWindow(private val context: Context) {
         islandView.findViewById<ImageView>(R.id.island_product_view).apply {
             setImageDrawable(context.createConfigurationContext(night).getDrawable(productArt))
             val isPro5 = productArt == R.drawable.thumb_buds_freebuds_pro_5
-            setRenderEffect(if (isPro5) AppPreferences(context).pro5Finish.effect() else null)
+            setRenderEffect(if (isPro5) AppPreferences(context).pro5ArtFinish.effect() else null)
             visibility = View.VISIBLE
         }
     }
