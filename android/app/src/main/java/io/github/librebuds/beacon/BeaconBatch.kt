@@ -39,7 +39,8 @@ fun openingKey(beacon: Beacon, address: String): String = "${cooldownKey(beacon)
  * the profile ids of the earbuds bonded to the phone, null when they cannot be read.
  *
  * Compact beacons update [openings] (per cooldown key, see [CaseOpenings]) and are decided by
- * [PopupRules.decideCompact]; close-range ones by [PopupRules.decide].
+ * [PopupRules.decideCompact]; close-range ones by [PopupRules.decide]. [ownSubModel] gives the colour of
+ * the user's own pair by profile id, null when it is not known.
  */
 fun judgeBatch(
     results: List<RawSighting>,
@@ -50,6 +51,7 @@ fun judgeBatch(
     lastShownAt: (String) -> Long?,
     openings: MutableMap<String, Opening> = mutableMapOf(),
     bonded: Set<String>? = null,
+    ownSubModel: (String) -> Int? = { null },
 ): List<BeaconVerdict> {
     val shownInBatch = mutableMapOf<String, Long>()
     val parsed = results.mapNotNull { result -> result.serviceData?.let(FdeeBeacon::parse)?.let { result to it } }
@@ -69,17 +71,20 @@ fun judgeBatch(
             if (opening != null) openings[okey] = opening else openings.remove(okey)
             val known = compactProfile(beacon, registry, associated, bonded) != null
             val profile = popupProfile(beacon, registry, associated, claimUnknown = false)
-            val decision = rules.decideCompact(sighting, known, opening, lastShown)
-            if (decision == PopupDecision.SHOW) openings[okey] = opening!!.copy(shown = true)
+            val decision = rules.decideCompact(sighting, known, opening, lastShown, profile?.let { ownSubModel(it.id) })
+            if (decision in OPENING_USED) openings[okey] = opening!!.copy(shown = true)
             BeaconVerdict(sighting, decision, profile, opening?.batteries ?: BudBatteries())
         } else {
             val profile = popupProfile(beacon, registry, associated)
             BeaconVerdict(sighting, rules.decide(sighting, profile != null, lastShown), profile)
         }
-        if (verdict.decision == PopupDecision.SHOW) shownInBatch[key] = now
+        if (verdict.decision in OPENING_USED) shownInBatch[key] = now
         verdict
     }
 }
+
+/** The decisions that settle an opening: the card was shown, or the case belongs to someone else. */
+val OPENING_USED = setOf(PopupDecision.SHOW, PopupDecision.IGNORE_OTHER_PAIR)
 
 /**
  * Logcat lines for one batch, at most one per cooldown key: the popup when one was shown, otherwise

@@ -80,6 +80,7 @@ class BeaconReceiver : BroadcastReceiver() {
         val openingStore = CaseOpeningStore(context)
         val openings = openingStore.load().toMutableMap()
         val before = openings.toMap()
+        val bonded = bondedProfiles(context, app.registry)
         val verdicts = judgeBatch(
             results = rawResults,
             now = now,
@@ -88,17 +89,21 @@ class BeaconReceiver : BroadcastReceiver() {
             associated = associated,
             lastShownAt = preferences::lastPopupAt,
             openings = openings,
-            bonded = bondedProfiles(context, app.registry),
+            bonded = bonded?.toSet(),
+            // With two pairs of one model bonded, either colour is the user's own.
+            ownSubModel = { id -> preferences.ownSubModel(id).takeIf { bonded == null || bonded.count(id::equals) < 2 } },
         )
         val pruned = CaseOpenings.prune(openings, now)
         if (CaseOpenings.worthSaving(before, pruned)) openingStore.save(pruned)
         for (line in decisionLogLines(verdicts, lastLogged)) Log.i(TAG, line)
         val shows = mutableListOf<Pair<PopupModel, PopupArt>>()
         for (verdict in verdicts) {
+            if (verdict.decision !in OPENING_USED) continue
+            // Also for another pair's case: the opening times are what the own colour is learned from.
+            preferences.markPopupShown(cooldownKey(verdict.sighting.beacon), verdict.sighting.atMillis)
             if (verdict.decision != PopupDecision.SHOW) continue
             val profile = verdict.profile ?: continue
             shows += popupModel(profile, verdict.batteries) to artFor(profile.id, profile.art)
-            preferences.markPopupShown(cooldownKey(verdict.sighting.beacon), verdict.sighting.atMillis)
             // A shown popup is the user's own pair nearby, unlike "Last beacon", which may be a stranger's.
             val beacon = verdict.sighting.beacon
             if (profile.id == Pro5Finish.PROFILE) {
@@ -109,10 +114,10 @@ class BeaconReceiver : BroadcastReceiver() {
     }
 
     /**
-     * Profile ids of the earbuds bonded to this phone, matched by their Bluetooth name; null without
+     * Profile id of each pair of earbuds bonded to this phone, matched by their Bluetooth name; null without
      * the connect permission or an adapter, when the bonded devices cannot be read.
      */
-    private fun bondedProfiles(context: Context, registry: ProfileRegistry): Set<String>? {
+    private fun bondedProfiles(context: Context, registry: ProfileRegistry): List<String>? {
         if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) return null
         val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return null
         return try {
@@ -120,7 +125,6 @@ class BeaconReceiver : BroadcastReceiver() {
                 .mapNotNull { device -> device.name?.let { registry.match(btName = it) } }
                 .filter { it.id != ProfileRegistry.GENERIC.id }
                 .map { it.id }
-                .toSet()
         } catch (e: SecurityException) {
             null
         }

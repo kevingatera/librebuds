@@ -28,6 +28,8 @@ import io.github.librebuds.LibreBudsApp
 import io.github.librebuds.MainActivity
 import io.github.librebuds.R
 import io.github.librebuds.beacon.CaseOpeningStore
+import io.github.librebuds.beacon.OPENED_AFTER_LINK_MILLIS
+import io.github.librebuds.beacon.confirmedSubModel
 import io.github.librebuds.bt.AudioConnections
 import io.github.librebuds.bt.AudioProfiles
 import io.github.librebuds.bt.BtWorker
@@ -294,6 +296,9 @@ class BudsService : Service() {
                     shown = content
                     manager.notify(NOTIFICATION_ID, notification(state))
                 }
+                if (previous != null && previous != LinkState.CONNECTED && state.link == LinkState.CONNECTED) {
+                    launch { learnOwnColour(state.profileId, System.currentTimeMillis()) }
+                }
                 // The earbuds end the control link when they go into the case. That closes the case opening
                 // even when no closed-lid beacon was caught, so reopening the case soon after shows the popup.
                 if (previous == LinkState.CONNECTED && state.link != LinkState.CONNECTED) {
@@ -307,6 +312,17 @@ class BudsService : Service() {
                 if (state.link == LinkState.DISCONNECTED && previous != null && previous != LinkState.DISCONNECTED) evaluate("link ended")
                 previous = state.link
             }
+        }
+    }
+
+    /** Only the user's own earbuds connect here, so the case that opened just now shows which colour is theirs. */
+    private suspend fun learnOwnColour(profileId: String, connectedAt: Long) {
+        delay(OPENED_AFTER_LINK_MILLIS)
+        val app = LibreBudsApp.from(this)
+        BtWorker.execute {
+            val preferences = AppPreferences(app)
+            confirmedSubModel(preferences.popupTimes(), app.registry, profileId, connectedAt)
+                ?.let { preferences.setOwnSubModel(profileId, it) }
         }
     }
 

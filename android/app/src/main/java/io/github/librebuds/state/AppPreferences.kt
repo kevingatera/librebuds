@@ -72,6 +72,14 @@ class AppPreferences(context: Context) {
     /** Wall-clock time the popup was last shown for a cooldown [key] (see `cooldownKey`). */
     fun lastPopupAt(key: String): Long? = PopupTimes.decode(prefs.getString("popup_times", null))[key]
 
+    /** When a case last opened near the phone, by cooldown key; the same times as [lastPopupAt]. */
+    fun popupTimes(): Map<String, Long> = PopupTimes.decode(prefs.getString("popup_times", null))
+
+    /** The sub-model byte (colour) of the user's own pair of [profileId]; null until learned. */
+    fun ownSubModel(profileId: String): Int? = prefs.getInt("own_sub_model_$profileId", -1).takeIf { it >= 0 }
+
+    fun setOwnSubModel(profileId: String, subModelId: Int) = prefs.edit { putInt("own_sub_model_$profileId", subModelId) }
+
     /** Forgets every popup cooldown, so the next real case opening may show at once. */
     fun clearPopupTimes() = prefs.edit { remove("popup_times") }
 
