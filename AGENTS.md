@@ -7,7 +7,7 @@ daily use with FreeBuds Pro 5. This repository is public.
 
 - `homelab` is the branch that ships. `main` follows upstream.
 - One branch per fix. Open pull requests only on this fork, base `homelab`. Never open a pull request on the upstream project.
-- Filing upstream issues was approved on 2026-12-20. Show the text for approval before posting it.
+- Filing issues on the upstream project is fine once the exact text has been approved.
 
 ## Run and check
 
@@ -17,7 +17,7 @@ daily use with FreeBuds Pro 5. This repository is public.
 - Real earbud behaviour (reconnecting, the case card, battery use) needs the phone and the earbuds. Say when something was only checked on
   an emulator.
 
-## Design that was asked for
+## Design
 
 - Battery for both earbuds and the case, noise control and settings reachable from the phone's own notification drawer in one panel. No
   permanent battery notification and no collection of extra tiles or widgets.
