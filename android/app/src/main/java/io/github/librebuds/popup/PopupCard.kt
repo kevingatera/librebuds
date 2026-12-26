@@ -2,9 +2,17 @@
 package io.github.librebuds.popup
 
 import android.view.View
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -276,12 +284,29 @@ private fun Gauge(gauge: PopupGauge, modifier: Modifier) {
     }
 }
 
+/**
+ * Fades between the kinds of controls, for example when the earbuds drop and the noise row gives way to
+ * "Connecting...". The new size applies at once, so the card's own animateContentSize is the only size animation.
+ */
 @Composable
 private fun Controls(controls: PopupControls, onSelect: (NoiseControlMode) -> Unit, modifier: Modifier) {
-    when (controls) {
-        PopupControls.None -> Unit
-        PopupControls.Connecting -> Connecting(modifier)
-        is PopupControls.Noise -> NoiseRow(controls, onSelect, modifier)
+    AnimatedContent(
+        targetState = controls,
+        transitionSpec = {
+            fadeIn(tween(CONTROLS_FADE_MILLIS)) togetherWith fadeOut(tween(CONTROLS_FADE_MILLIS)) using
+                SizeTransform(clip = false) { _, _ -> snap() }
+        },
+        // A new selection within the noise row is not a new kind of control.
+        contentKey = { it::class },
+        label = "controls",
+    ) { shown ->
+        // The row fading out can no longer act.
+        val leaving = transition.targetState == EnterExitState.PostExit
+        when (shown) {
+            PopupControls.None -> Unit
+            PopupControls.Connecting -> Connecting(modifier)
+            is PopupControls.Noise -> NoiseRow(shown, { if (!leaving) onSelect(it) }, modifier)
+        }
     }
 }
 
@@ -376,6 +401,7 @@ private fun NoiseControlMode.label(): Int = when (this) {
 }
 
 private val ART_FADE = 20.dp
+private const val CONTROLS_FADE_MILLIS = 250
 private const val SECONDARY_ALPHA = 0.62f
 private const val UNKNOWN_ALPHA = 0.4f
 private const val TRACK_ALPHA = 0.08f
