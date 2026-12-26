@@ -14,6 +14,15 @@ val buildCommit: String = runCatching {
     }.standardOutput.asText.get().trim()
 }.getOrNull()?.takeIf { it.isNotEmpty() && it.all(Char::isLetterOrDigit) } ?: "unknown"
 
+// Minutes since 1970 of the checkout's last commit, so every newer commit builds a higher version and
+// Android accepts it as an update. The fixed number is only for sources without git, which nobody updates from.
+val commitVersionCode: Int = runCatching {
+    providers.exec {
+        commandLine("git", "show", "-s", "--format=%ct", "HEAD")
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim().toLong() / 60
+}.getOrNull()?.toInt() ?: 19
+
 // Optional release signing, as in LibrePods. The properties file (RELEASE_STORE_FILE,
 // RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD) comes from the Gradle property or
 // environment variable LIBREBUDS_KEYSTORE_PROPERTIES (a relative path is taken from android/), else
@@ -44,7 +53,7 @@ android {
         applicationId = "io.github.librebuds.local"
         minSdk = 33
         targetSdk = 37
-        versionCode = 19
+        versionCode = commitVersionCode
         versionName = "0.1.0-test.19-local.1"
         buildConfigField("String", "BUILD_COMMIT", "\"$buildCommit\"")
     }
