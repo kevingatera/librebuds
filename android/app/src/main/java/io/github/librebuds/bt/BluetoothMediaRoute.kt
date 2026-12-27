@@ -5,12 +5,18 @@ import android.bluetooth.BluetoothA2dp
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.media.AudioPlaybackConfiguration
 import android.util.Log
 import android.view.KeyEvent
 import io.github.librebuds.service.MediaRoute
 import io.github.librebuds.state.AppPreferences
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.withContext
 
 /**
@@ -33,6 +39,23 @@ class BluetoothMediaRoute(private val context: Context) : MediaRoute {
     }
 
     override fun isPlaying(): Boolean = audio.isMusicActive
+
+    override fun playback(): Flow<Boolean> = callbackFlow {
+        val callback = object : AudioManager.AudioPlaybackCallback() {
+            override fun onPlaybackConfigChanged(configs: List<AudioPlaybackConfiguration>) {
+                trySend(isPlaying())
+            }
+        }
+        audio.registerAudioPlaybackCallback(callback, null)
+        trySend(isPlaying())
+        awaitClose { audio.unregisterAudioPlaybackCallback(callback) }
+    }
+
+    override fun onPhoneSpeaker(): Boolean {
+        val media = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
+        return audio.mode == AudioManager.MODE_NORMAL &&
+            audio.getAudioDevicesForAttributes(media).singleOrNull()?.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+    }
 
     override fun pause() {
         for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {

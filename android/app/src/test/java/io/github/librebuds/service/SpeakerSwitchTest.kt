@@ -17,7 +17,11 @@ import org.junit.Test
 class SpeakerSwitchTest {
     private class FakeRoute : MediaRoute {
         var active: String? = "AA"
-        var playing = false
+        val playbackState = MutableStateFlow(false)
+        var playing: Boolean by playbackState::value
+        var speaker = true
+        override fun playback() = playbackState
+        override fun onPhoneSpeaker() = speaker
         val events = mutableListOf<String>()
         override var movedFrom: String? = null
         override suspend fun activeDevice() = active
@@ -73,5 +77,46 @@ class SpeakerSwitchTest {
         enabled.value = false
         advanceTimeBy(1)
         assertEquals(listOf("to phone", "to AA"), route.events)
+    }
+
+    @Test
+    fun newPlaybackOnSpeakerWithEitherBudWornSelectsEarbudsOnce() = runTest {
+        route.active = null
+        route.playing = true
+        start()
+        wear(false, true)
+        assertEquals(emptyList<String>(), route.events)
+        route.playing = false
+        advanceTimeBy(1)
+        route.playing = true
+        advanceTimeBy(1)
+        wear(true, true)
+        assertEquals(listOf("to AA"), route.events)
+    }
+
+    @Test
+    fun respectDisabledUnknownOutAndOtherOutputs() = runTest {
+        route.active = null
+        start()
+        fun play() {
+            route.playing = false
+            advanceTimeBy(1)
+            route.playing = true
+            advanceTimeBy(1)
+        }
+        route.speaker = false
+        play()
+        route.speaker = true
+        route.active = "BB"
+        play()
+        route.active = null
+        states.value = states.value.copy(worn = null)
+        play()
+        wear(false, false)
+        play()
+        enabled.value = false
+        wear(true, false)
+        play()
+        assertEquals(emptyList<String>(), route.events)
     }
 }

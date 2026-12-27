@@ -1,7 +1,6 @@
 // LibreBuds - Copyright (C) 2026 LibreBuds contributors - SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.librebuds.service
 
-import io.github.librebuds.protocol.command.EarWear
 import io.github.librebuds.state.BudsState
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -9,6 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.withContext
 
 /** Where the phone plays media, as far as [SpeakerSwitch] needs it. */
@@ -19,6 +19,8 @@ interface MediaRoute {
     /** Sends media to [address], or to the phone when null; false when Android refused. */
     suspend fun setActiveDevice(address: String?): Boolean
     fun isPlaying(): Boolean
+    fun playback(): Flow<Boolean>
+    fun onPhoneSpeaker(): Boolean
     fun pause()
 
     /** The earbuds media was moved away from; stored, so a restarted app can still give it back. */
@@ -32,9 +34,29 @@ interface MediaRoute {
 class SpeakerSwitch(private val route: MediaRoute, private val log: (String) -> Unit) {
     suspend fun run(states: Flow<BudsState>, enabled: Flow<Boolean>) {
         combine(states, enabled) { state, on ->
-            state.address.takeIf { on && state.isConnected && state.worn == EarWear(left = false, right = false) }
-        }.distinctUntilChanged().collectLatest { address ->
-            if (address == null) moveBack() else moveToSpeaker(address)
+            val wear = state.worn
+            if (on && state.isConnected && wear != null) {
+                state.address?.let { it to (wear.left || wear.right) }
+            } else null
+        }.distinctUntilChanged().collectLatest { target ->
+            when {
+                target == null -> moveBack()
+                !target.second -> moveToSpeaker(target.first)
+                else -> {
+                    moveBack()
+                    watchPlayback(target.first)
+                }
+            }
+        }
+    }
+
+    private suspend fun watchPlayback(address: String) {
+        // The player receives the media key. Observe new playback only, never an existing session.
+        route.playback().distinctUntilChanged().drop(1).collectLatest { playing ->
+            if (playing && route.activeDevice() == null && route.onPhoneSpeaker() && route.isPlaying()) {
+                val moved = route.setActiveDevice(address)
+                log("playback started while worn, media to earbuds: ${if (moved) "done" else "refused"}")
+            }
         }
     }
 
