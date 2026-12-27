@@ -31,8 +31,9 @@ class SpeakerSwitchTest {
             return true
         }
         override fun isPlaying() = playing
+        var respondsToPause = true
         override fun pause() {
-            playing = false
+            if (respondsToPause) playing = false
             events += "pause"
         }
     }
@@ -118,5 +119,39 @@ class SpeakerSwitchTest {
         wear(true, false)
         play()
         assertEquals(emptyList<String>(), route.events)
+    }
+
+    @Test
+    fun briefRemovalCancelsButSustainedRemovalRoutesWithinOneSecond() = runTest {
+        start()
+        states.value = states.value.copy(worn = EarWear(false, false))
+        advanceTimeBy(400)
+        wear(true, false)
+        assertEquals(emptyList<String>(), route.events)
+        states.value = states.value.copy(worn = EarWear(false, false))
+        advanceTimeBy(1_000)
+        assertEquals(listOf("to phone"), route.events)
+    }
+
+    @Test
+    fun aSlowPauseRoutesPromptlyAfterSilence() = runTest {
+        start()
+        route.respondsToPause = false
+        route.playing = true
+        states.value = states.value.copy(worn = EarWear(false, false))
+        advanceTimeBy(1_000)
+        assertEquals(listOf("pause"), route.events)
+        route.playing = false
+        advanceTimeBy(100)
+        assertEquals(listOf("pause", "to phone"), route.events)
+    }
+
+    @Test
+    fun ignoredPauseNeverMovesLiveAudioToSpeaker() = runTest {
+        start()
+        route.respondsToPause = false
+        route.playing = true
+        wear(false, false)
+        assertEquals(listOf("pause"), route.events)
     }
 }

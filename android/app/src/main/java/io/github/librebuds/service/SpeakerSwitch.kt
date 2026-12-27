@@ -61,17 +61,22 @@ class SpeakerSwitch(private val route: MediaRoute, private val log: (String) -> 
     }
 
     private suspend fun moveToSpeaker(address: String) {
-        // Taking both out sends two pause keys, which a player can read as a double press and resume about
-        // two seconds later. Wait that out, so nothing starts playing out loud.
+        // Allow the earbuds' own pause to land and cancel brief sensor changes.
         delay(SETTLE_MILLIS)
         if (!route.activeDevice().equals(address, ignoreCase = true)) return
         if (route.isPlaying()) {
             route.pause()
-            delay(PAUSE_MILLIS)
+            // Move as soon as playback stops. A player that ignores pause keeps its route.
+            var remaining = PAUSE_TIMEOUT_MILLIS
+            while (remaining > 0 && route.isPlaying()) {
+                delay(PAUSE_CHECK_MILLIS)
+                remaining -= PAUSE_CHECK_MILLIS
+            }
             if (route.isPlaying()) {
                 log("both earbuds out, media did not pause: staying on the earbuds")
                 return
             }
+            if (!route.activeDevice().equals(address, ignoreCase = true) || route.isPlaying()) return
         }
         // Not cancellable: a move that happened must be recorded, or it is never undone.
         withContext(NonCancellable) {
@@ -92,7 +97,8 @@ class SpeakerSwitch(private val route: MediaRoute, private val log: (String) -> 
     }
 
     private companion object {
-        const val SETTLE_MILLIS = 3_000L
-        const val PAUSE_MILLIS = 2_000L
+        const val SETTLE_MILLIS = 750L
+        const val PAUSE_CHECK_MILLIS = 50L
+        const val PAUSE_TIMEOUT_MILLIS = 2_000L
     }
 }
