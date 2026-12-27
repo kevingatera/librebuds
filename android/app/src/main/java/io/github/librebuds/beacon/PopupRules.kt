@@ -15,6 +15,7 @@ enum class PopupDecision(val reason: String) {
     IGNORE_FAR("too far"),
     IGNORE_SHOWN("already shown for this opening"),
     IGNORE_COOLDOWN("cooldown"),
+    IGNORE_OTHER_PAIR("another pair of the same model"),
 }
 
 /**
@@ -39,14 +40,16 @@ class PopupRules(
     /**
      * A compact beacon: shows on the first frame of an [opening] that is near enough, then never
      * again for that opening. The opening starts whatever the signal, so a far first frame does not
-     * use it up.
+     * use it up. [ownSubModel] is the colour of the user's own pair of this model ([confirmedSubModel]),
+     * null while it is not known; an opening of another colour is someone else's.
      */
-    fun decideCompact(sighting: BeaconSighting, known: Boolean, opening: Opening?, lastShownAt: Long?): PopupDecision {
+    fun decideCompact(sighting: BeaconSighting, known: Boolean, opening: Opening?, lastShownAt: Long?, ownSubModel: Int? = null): PopupDecision {
         if (!sighting.beacon.caseOpen || opening == null || !opening.open) return PopupDecision.IGNORE_NOT_OPEN
         if (!known) return PopupDecision.IGNORE_UNKNOWN
         if (opening.shown) return PopupDecision.IGNORE_SHOWN
         if (sighting.rssi < compactThreshold) return PopupDecision.IGNORE_FAR
         if (lastShownAt != null && sighting.atMillis - lastShownAt in 0 until compactCooldownMillis) return PopupDecision.IGNORE_COOLDOWN
+        if (ownSubModel != null && sighting.beacon.subModelId != ownSubModel) return PopupDecision.IGNORE_OTHER_PAIR
         return PopupDecision.SHOW
     }
 
@@ -93,6 +96,22 @@ fun compactProfile(beacon: Beacon, registry: ProfileRegistry, associated: Profil
     if (bonded == null || profile.id in bonded || profile.id == associated?.id) return profile
     return null
 }
+
+/**
+ * The sub-model byte (the colour) of the user's own pair of [profileId], learned when its control link
+ * came up at [connectedAt]: the one colour of that model whose case opened around then. [openedAt] has the
+ * opening times by [cooldownKey]. Null when no case opened or when two colours did, which proves nothing.
+ */
+fun confirmedSubModel(openedAt: Map<String, Long>, registry: ProfileRegistry, profileId: String, connectedAt: Long): Int? =
+    openedAt.filterValues { it - connectedAt in -OPENED_BEFORE_LINK_MILLIS..OPENED_AFTER_LINK_MILLIS }.keys
+        .filter { registry.match(modelId = it.substringBefore('/')).id == profileId }
+        .mapNotNull { it.substringAfter('/').toIntOrNull() }
+        .distinct().singleOrNull()
+
+private const val OPENED_BEFORE_LINK_MILLIS = 10_000L
+
+/** The link can come up just before the first beacon is delivered. */
+const val OPENED_AFTER_LINK_MILLIS = 5_000L
 
 fun isKnown(beacon: Beacon, registry: ProfileRegistry, associated: Profile?): Boolean =
     popupProfile(beacon, registry, associated) != null
