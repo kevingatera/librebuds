@@ -3,6 +3,7 @@ package io.github.librebuds.bt
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothA2dp
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
@@ -99,6 +100,9 @@ object AudioProfiles {
         whenComplete += action
         reader.request()
     }
+
+    /** The held A2DP proxy, or null while it is not bound. */
+    fun a2dp(): BluetoothA2dp? = holder.proxy(BluetoothProfile.A2DP) as BluetoothA2dp?
 
     private fun bind(profile: Int): Boolean {
         val app = context ?: return false

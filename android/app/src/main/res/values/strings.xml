@@ -81,6 +81,7 @@
     <string name="island_moved_to_other_device_reversed_text">Reconnect from notification</string>
     <string name="undo">Undo</string>
     <string name="popup_enabled">Popup when the case opens</string>
+    <string name="speaker_when_out">Use phone speaker when both earbuds are out</string>
     <string name="popup_style">Popup style</string>
     <string name="popup_style_island">Island at the top</string>
     <string name="popup_style_card">Card with animation</string>

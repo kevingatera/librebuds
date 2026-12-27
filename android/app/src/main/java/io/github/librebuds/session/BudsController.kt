@@ -862,6 +862,7 @@ class BudsController(
         Anc.parseState(packet)?.let { anc -> mutable.update { it.copy(anc = anc, updatedAtMillis = clock()) } }
         WearDetection.parse(packet)?.let { on -> updateSettings("wear") { it.copy(wearDetection = on) } }
         WearDetection.parseInEar(packet)?.let { inEar -> mutable.update { it.copy(inEar = inEar, updatedAtMillis = clock()) } }
+        WearDetection.parseEarWear(packet)?.let { worn -> mutable.update { it.copy(worn = worn, updatedAtMillis = clock()) } }
         for ((subKey, gesture) in GESTURE_SUB_KEYS) {
             Gestures.parse(gesture, packet)
                 ?.takeIf { it.left != null || it.right != null || it.inCall != null }

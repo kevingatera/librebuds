@@ -59,6 +59,7 @@ fun AppRoot(
     var designSystem by remember { mutableStateOf(preferences.designSystem) }
     var showOffMode by remember { mutableStateOf(preferences.showOffMode) }
     var showIsland by remember { mutableStateOf(preferences.showIsland) }
+    var speakerWhenOut by remember { mutableStateOf(preferences.speakerWhenOut) }
     var popupEnabled by remember { mutableStateOf(preferences.popupEnabled) }
     val context = LocalContext.current
     var demoMode by remember { mutableStateOf(preferences.demoMode) }
@@ -172,6 +173,11 @@ fun AppRoot(
                                 BeaconScanner.stop(context)
                                 PopupPresenter.dismiss(context)
                             }
+                        },
+                        speakerWhenOut = speakerWhenOut,
+                        onSpeakerWhenOutChange = {
+                            speakerWhenOut = it
+                            preferences.speakerWhenOut = it
                         },
                         pro5Finish = pro5Finish,
                         onFinishChange = {

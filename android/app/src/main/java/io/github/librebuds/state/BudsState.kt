@@ -4,6 +4,7 @@ package io.github.librebuds.state
 import io.github.librebuds.protocol.command.AncMode
 import io.github.librebuds.protocol.command.AncState
 import io.github.librebuds.protocol.command.BatteryState
+import io.github.librebuds.protocol.command.EarWear
 import io.github.librebuds.protocol.command.HostRow
 import io.github.librebuds.protocol.command.Side
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +32,7 @@ data class BudsState(
     val hosts: List<HostRow> = emptyList(),
     val multipointEnabled: Boolean? = null,
     val inEar: Boolean? = null,
+    val worn: EarWear? = null,
 ) {
     val isConnected: Boolean get() = link == LinkState.CONNECTED
 }

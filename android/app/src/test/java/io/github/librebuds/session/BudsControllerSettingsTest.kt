@@ -4,12 +4,15 @@ package io.github.librebuds.session
 import io.github.librebuds.bt.LinkFactory
 import io.github.librebuds.protocol.CommandId
 import io.github.librebuds.protocol.Packet
+import io.github.librebuds.protocol.command.EarWear
 import io.github.librebuds.protocol.command.Gesture
 import io.github.librebuds.protocol.command.HostAction
 import io.github.librebuds.protocol.frame.FrameReassembler
+import io.github.librebuds.protocol.frame.LinkFrame
 import io.github.librebuds.protocol.frame.RxEvent
 import io.github.librebuds.protocol.profile.ProfileRegistry
 import io.github.librebuds.protocol.tlv.Tlv
+import io.github.librebuds.protocol.util.hexToBytes
 import io.github.librebuds.protocol.util.toHex
 import io.github.librebuds.state.LinkState
 import io.github.librebuds.state.SettingChange
@@ -294,6 +297,17 @@ class BudsControllerSettingsTest {
         links.single().deliver(earbuds.inEarPush(true))
         runCurrent()
         assertEquals(true, c.state.value.inEar)
+    }
+
+    @Test
+    fun earWearPushTellsTheEarbudsApart() = runTest {
+        val links = mutableListOf<FakeLink>()
+        val c = controller(FakeEarbuds(), links)
+        c.connect("AA", "x")
+        // Sent by FreeBuds Pro 5 with the left earbud taken out.
+        links.single().deliver(LinkFrame.encode("2B 25 01 01 00 02 01 01 03 01 00 04 01 00".hexToBytes()))
+        runCurrent()
+        assertEquals(EarWear(left = false, right = true), c.state.value.worn)
     }
 
     @Test

@@ -2,6 +2,7 @@
 package io.github.librebuds.state
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.core.content.edit
 import io.github.librebuds.R
 import io.github.librebuds.beacon.LastBeacon
@@ -10,6 +11,9 @@ import io.github.librebuds.beacon.ScanMarker
 import io.github.librebuds.popup.PopupStyle
 import io.github.librebuds.ui.components.Pro5Finish
 import io.github.librebuds.ui.theme.DesignSystem
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 
 class AppPreferences(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -63,6 +67,26 @@ class AppPreferences(context: Context) {
     var popupEnabled: Boolean
         get() = prefs.getBoolean("popup_enabled", true)
         set(value) = prefs.edit { putBoolean("popup_enabled", value) }
+
+    /** Whether media moves to the phone speaker while both earbuds are out of the ears. */
+    var speakerWhenOut: Boolean
+        get() = prefs.getBoolean("speaker_when_out", true)
+        set(value) = prefs.edit { putBoolean("speaker_when_out", value) }
+
+    /** [speakerWhenOut] now and after every change. */
+    fun speakerWhenOutChanges(): Flow<Boolean> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "speaker_when_out") trySend(speakerWhenOut)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        trySend(speakerWhenOut)
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    /** The earbuds media was moved away from to the phone speaker; null once it was given back. */
+    var mediaMovedFrom: String?
+        get() = prefs.getString("media_moved_from", null)
+        set(value) = prefs.edit { putString("media_moved_from", value) }
 
     /** Keep an explicit style choice across upgrades. */
     var popupStyle: PopupStyle

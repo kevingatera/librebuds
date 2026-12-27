@@ -37,6 +37,8 @@ fun SettingsScreen(
     onShowIslandChange: (Boolean) -> Unit,
     popupEnabled: Boolean,
     onPopupEnabledChange: (Boolean) -> Unit,
+    speakerWhenOut: Boolean,
+    onSpeakerWhenOutChange: (Boolean) -> Unit,
     pro5Finish: Pro5Finish,
     onFinishChange: (Pro5Finish) -> Unit,
     popupStyle: PopupStyle,
@@ -90,6 +92,11 @@ fun SettingsScreen(
                         label = stringResource(R.string.popup_enabled),
                         checked = popupEnabled,
                         onCheckedChange = onPopupEnabledChange
+                    )
+                    StyledToggle(
+                        label = stringResource(R.string.speaker_when_out),
+                        checked = speakerWhenOut,
+                        onCheckedChange = onSpeakerWhenOutChange
                     )
                     // Two styles only, so a tap switches to the other one; the row shows the current choice.
                     StyledListItem(

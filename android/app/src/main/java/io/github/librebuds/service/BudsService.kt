@@ -30,6 +30,7 @@ import io.github.librebuds.R
 import io.github.librebuds.beacon.CaseOpeningStore
 import io.github.librebuds.bt.AudioConnections
 import io.github.librebuds.bt.AudioProfiles
+import io.github.librebuds.bt.BluetoothMediaRoute
 import io.github.librebuds.bt.BtWorker
 import io.github.librebuds.bt.CoalescedReader
 import io.github.librebuds.bt.isAudioConnected
@@ -60,6 +61,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 /**
  * The background side of the app, as a `connectedDevice` foreground service. It is started at boot, when
@@ -103,6 +105,8 @@ class BudsService : Service() {
 
     private val onProfilesRead: () -> Unit = { evaluate("profiles") }
 
+    private val speakerSwitch by lazy { SpeakerSwitch(BluetoothMediaRoute(this)) { event(this, it) } }
+
     // False once this instance is destroyed; a read still in flight then decides nothing.
     private var alive = true
 
@@ -122,6 +126,10 @@ class BudsService : Service() {
         receiverRegistered = true
         AudioProfiles.addListener(onProfilesRead)
         AudioProfiles.acquire(this)
+        // Once the profiles are bound, so media a killed process left on the speaker can go back.
+        AudioProfiles.whenComplete {
+            scope.launch { speakerSwitch.run(LibreBudsApp.from(this@BudsService).controller.state, AppPreferences(this@BudsService).speakerWhenOutChanges()) }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -143,6 +151,8 @@ class BudsService : Service() {
         if (receiverRegistered) unregisterReceiver(bluetoothReceiver)
         receiverRegistered = false
         AudioProfiles.removeListener(onProfilesRead)
+        // Nothing would move media back to the earbuds once the service is gone.
+        runBlocking { speakerSwitch.moveBack() }
         // The proxies were bound once for this process; nothing needs them once the service is gone.
         AudioProfiles.release()
         // Nothing keeps a session alive without the service; drop it rather than leak it.
